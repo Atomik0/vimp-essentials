@@ -10,12 +10,14 @@ They work alone; when `vimp-notify` runs, the others use it for their messages.
 | [vimp-timeweather](resources/vimp-timeweather) | One clock and one weather for every player, a weather cycle, `/time`, `/weather`, `/freezetime`, kept between restarts |
 | [vimp-death](resources/vimp-death) | A death screen with a countdown, then back healed at the nearest hospital; `/revive` for staff |
 | [vimp-whitelist](resources/vimp-whitelist) | Only listed players join; `/wl add`, `/wl last` (who was turned away), `/wl accept` |
+| [vimp-guard](resources/vimp-guard) | Protections: connection floods, players per address, a lockdown, names, chat spam and links, teleports, hits; strikes, kicks and bans |
 
 ```cfg
 ensure vimp-notify
 ensure vimp-timeweather
 ensure vimp-death
 ensure vimp-whitelist
+ensure vimp-guard
 
 # Staff: the commands are restricted (ACE command.<name>). The console may always.
 add_ace group.admin command.notify allow
@@ -25,6 +27,10 @@ add_ace group.admin command.freezetime allow
 add_ace group.admin command.revive allow
 add_ace group.admin command.wl allow
 add_ace group.admin vimp.whitelist.bypass allow
+add_ace group.admin command.guard allow
+add_ace group.admin vimp.guard.alerts allow
+add_ace group.admin vimp.guard.bypass allow
+add_ace resource.vimp-guard command.ban allow
 add_principal identifier.license:<your license> group.admin
 ```
 

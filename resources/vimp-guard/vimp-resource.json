@@ -1,0 +1,11 @@
+{
+  "name": "vimp-guard",
+  "title": "Guard",
+  "version": "1.0.0",
+  "kind": "server",
+  "summary": "Server protections: connection floods, names, chat spam and ads, teleports, hits; strikes, kicks and bans.",
+  "authors": ["Atomik0"],
+  "license": "MIT",
+  "minVimp": "0.2.9",
+  "tags": ["admin", "security", "anticheat", "moderation"]
+}
