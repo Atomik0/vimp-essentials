@@ -1,6 +1,6 @@
 @font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url('fonts/BarlowCondensed-SemiBold.ttf'); }
 
-:root { --sand: #fff3e4; --mist: #a99fc2; --night: #0b0914; --ox: 32px; --oy: 96px; --scale: 1; }
+:root { --sand: #fff3e4; --mist: #a99fc2; --night: #0b0914; --ox: 32px; --oy: 56px; --scale: 1; --from: translateY(-16px); }
 html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
 
 #stack {
@@ -16,12 +16,14 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
   transition: opacity 0.2s ease;
 }
 #stack.paused { opacity: 0; }
-#stack.top-right { top: var(--oy); right: var(--ox); transform-origin: top right; }
-#stack.top-left { top: var(--oy); left: var(--ox); transform-origin: top left; }
+#stack.top-right { top: var(--oy); right: var(--ox); transform-origin: top right; --from: translateX(24px); }
+#stack.top-left { top: var(--oy); left: var(--ox); transform-origin: top left; --from: translateX(-24px); }
 #stack.top-center { top: var(--oy); left: calc(50% - 180px); transform-origin: top center; }
-#stack.bottom-right { bottom: var(--oy); right: var(--ox); transform-origin: bottom right; flex-direction: column-reverse; }
-#stack.bottom-left { bottom: var(--oy); left: var(--ox); transform-origin: bottom left; flex-direction: column-reverse; }
-#stack.bottom-center { bottom: var(--oy); left: calc(50% - 180px); transform-origin: bottom center; flex-direction: column-reverse; }
+#stack.center-right { top: 50%; right: var(--ox); transform-origin: top right; --from: translateX(24px); }
+#stack.center-left { top: 50%; left: var(--ox); transform-origin: top left; --from: translateX(-24px); }
+#stack.bottom-right { bottom: var(--oy); right: var(--ox); transform-origin: bottom right; flex-direction: column-reverse; --from: translateX(24px); }
+#stack.bottom-left { bottom: var(--oy); left: var(--ox); transform-origin: bottom left; flex-direction: column-reverse; --from: translateX(-24px); }
+#stack.bottom-center { bottom: var(--oy); left: calc(50% - 180px); transform-origin: bottom center; flex-direction: column-reverse; --from: translateY(16px); }
 
 .toast {
   position: relative;
@@ -39,5 +41,5 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .toast .text { font-size: 19px; line-height: 1.25; white-space: pre-wrap; word-wrap: break-word; }
 .toast .life { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--kind); opacity: 0.6; transform-origin: left; }
 
-@keyframes in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
-@keyframes out { from { opacity: 1; } to { opacity: 0; transform: translateX(24px); } }
+@keyframes in { from { opacity: 0; transform: var(--from); } to { opacity: 1; transform: none; } }
+@keyframes out { from { opacity: 1; } to { opacity: 0; transform: var(--from); } }

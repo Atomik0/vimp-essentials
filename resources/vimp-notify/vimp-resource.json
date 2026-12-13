@@ -1,7 +1,7 @@
 {
   "name": "vimp-notify",
   "title": "Notifications",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "server",
   "summary": "Notifications on screen for players and other resources: an export, an event and /notify for staff.",
   "authors": ["Atomik0"],

@@ -37,7 +37,7 @@ CreateThread(function()
 		type = 'setup',
 		position = Config.Position,
 		offsetX = tonumber(Config.OffsetX) or 32,
-		offsetY = tonumber(Config.OffsetY) or 96,
+		offsetY = tonumber(Config.OffsetY) or 56,
 		scale = tonumber(Config.Scale) or 1.0,
 		max = math.max(1, math.floor(tonumber(Config.MaxVisible) or 5)),
 		colours = Config.Colours,

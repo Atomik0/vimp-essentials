@@ -23,4 +23,8 @@ Texts longer than `Config.MaxLength` are cut.
 
 ## Settings
 
-`config.lua`: corner (`Config.Position`), offsets, scale, how many at once, the colour of each kind.
+`config.lua`: where (`Config.Position`, top centre by default), offsets, scale, how many at once, the colour of each
+kind. Sizes and offsets are as on a 1080p screen and follow the window's height.
+
+VI:MP draws its own interface over every page (NUI), so a notification under the player list (top right), the
+notices (top left), the chat (bottom left) or the voice chip (bottom right) is hidden: keep them clear of those.

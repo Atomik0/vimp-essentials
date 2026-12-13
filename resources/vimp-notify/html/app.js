@@ -44,6 +44,22 @@ function show(m) {
   if (!paused) arm(t);
 }
 
+// The page is as large as the game's window: offsets and size follow its height, as on a 1080p screen (as VI:MP's
+// own interface and vimp-speedometer do).
+let setup = { position: 'top-center', offsetX: 32, offsetY: 56, scale: 1 };
+function place() {
+  const u = window.innerHeight / 1080 || 1;
+  stack.className = ['top-right', 'top-left', 'top-center', 'center-right', 'center-left', 'bottom-right', 'bottom-left', 'bottom-center']
+    .includes(setup.position) ? setup.position : 'top-center';
+  if (paused) stack.classList.add('paused');
+  const s = document.documentElement.style;
+  s.setProperty('--ox', (Number(setup.offsetX) || 0) * u + 'px');
+  s.setProperty('--oy', (Number(setup.offsetY) || 0) * u + 'px');
+  s.setProperty('--scale', String((Number(setup.scale) || 1) * u));
+}
+window.addEventListener('resize', place);
+place();
+
 function pause(on) {
   if (on === paused) return;
   paused = on;
@@ -64,11 +80,8 @@ function pause(on) {
 window.addEventListener('message', (e) => {
   const m = e.data || {};
   if (m.type === 'setup') {
-    stack.className = ['top-right', 'top-left', 'top-center', 'bottom-right', 'bottom-left', 'bottom-center'].includes(m.position)
-      ? m.position : 'top-right';
-    document.documentElement.style.setProperty('--ox', (Number(m.offsetX) || 32) + 'px');
-    document.documentElement.style.setProperty('--oy', (Number(m.offsetY) || 96) + 'px');
-    document.documentElement.style.setProperty('--scale', String(Number(m.scale) || 1));
+    setup = { position: m.position, offsetX: m.offsetX, offsetY: m.offsetY, scale: m.scale };
+    place();
     max = Math.max(1, Number(m.max) || 5);
     if (m.colours && typeof m.colours === 'object')
       for (const k of Object.keys(kinds)) if (typeof m.colours[k] === 'string') kinds[k] = m.colours[k];
