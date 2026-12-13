@@ -6,6 +6,7 @@
   "summary": "Only listed players may join: staff add them by id or license, and see who was turned away.",
   "authors": ["Atomik0"],
   "license": "MIT",
+  "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-whitelist",
   "minVimp": "0.2.9",
   "tags": ["admin", "roleplay", "whitelist"]
 }

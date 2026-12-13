@@ -6,6 +6,7 @@
   "summary": "One clock and one weather for every player, kept by the server: staff commands, a weather cycle, saved.",
   "authors": ["Atomik0"],
   "license": "MIT",
+  "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-timeweather",
   "minVimp": "0.2.9",
   "tags": ["world", "weather", "time", "admin"]
 }

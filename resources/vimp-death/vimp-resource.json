@@ -6,6 +6,7 @@
   "summary": "A death screen with a countdown, then back healed at the nearest hospital; /revive for staff.",
   "authors": ["Atomik0"],
   "license": "MIT",
+  "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-death",
   "minVimp": "0.2.9",
   "tags": ["roleplay", "death", "respawn", "admin"]
 }
