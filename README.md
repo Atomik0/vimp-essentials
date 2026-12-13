@@ -1,0 +1,44 @@
+# VI:MP essentials
+
+Resources most GTA VI servers on [VI:MP](https://github.com/bcortezf/VI-MP) want, by Atomik0. Each folder in
+`resources/` is one resource: copy it into your server's `resources` folder and `ensure` it in `server.cfg`.
+They work alone; when `vimp-notify` runs, the others use it for their messages.
+
+| Resource | What it does |
+| --- | --- |
+| [vimp-notify](resources/vimp-notify) | Notifications on screen: an export and an event for other resources, `/notify` for staff |
+| [vimp-timeweather](resources/vimp-timeweather) | One clock and one weather for every player, a weather cycle, `/time`, `/weather`, `/freezetime`, kept between restarts |
+| [vimp-death](resources/vimp-death) | A death screen with a countdown, then back healed at the nearest hospital; `/revive` for staff |
+| [vimp-whitelist](resources/vimp-whitelist) | Only listed players join; `/wl add`, `/wl last` (who was turned away), `/wl accept` |
+
+```cfg
+ensure vimp-notify
+ensure vimp-timeweather
+ensure vimp-death
+ensure vimp-whitelist
+
+# Staff: the commands are restricted (ACE command.<name>). The console may always.
+add_ace group.admin command.notify allow
+add_ace group.admin command.time allow
+add_ace group.admin command.weather allow
+add_ace group.admin command.freezetime allow
+add_ace group.admin command.revive allow
+add_ace group.admin command.wl allow
+add_ace group.admin vimp.whitelist.bypass allow
+add_principal identifier.license:<your license> group.admin
+```
+
+A player's `license:` is in the message a whitelisted server shows them, in `/wl last`, and in the first line of
+their uploaded client log (`vimp_client_logs`).
+
+Each resource has its settings in `config.lua` and its own README. Needs VI:MP 0.2.9 or newer.
+
+## Tested
+
+On a VI:MP 0.3.0-beta.1 server with bots: the commands, the exports, the events a client sends and what is kept
+after a restart; the client scripts are compiled by the client's own Lua. In the game: see each README.
+
+## License
+
+MIT (`LICENSE`). Third-party material (fonts, map positions, weather ids) is listed in each resource's
+`THIRD_PARTY.md`.

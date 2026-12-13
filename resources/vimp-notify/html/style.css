@@ -1,0 +1,43 @@
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url('fonts/BarlowCondensed-SemiBold.ttf'); }
+
+:root { --sand: #fff3e4; --mist: #a99fc2; --night: #0b0914; --ox: 32px; --oy: 96px; --scale: 1; }
+html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+
+#stack {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 360px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 600;
+  color: var(--sand);
+  transform: scale(var(--scale));
+  transition: opacity 0.2s ease;
+}
+#stack.paused { opacity: 0; }
+#stack.top-right { top: var(--oy); right: var(--ox); transform-origin: top right; }
+#stack.top-left { top: var(--oy); left: var(--ox); transform-origin: top left; }
+#stack.top-center { top: var(--oy); left: calc(50% - 180px); transform-origin: top center; }
+#stack.bottom-right { bottom: var(--oy); right: var(--ox); transform-origin: bottom right; flex-direction: column-reverse; }
+#stack.bottom-left { bottom: var(--oy); left: var(--ox); transform-origin: bottom left; flex-direction: column-reverse; }
+#stack.bottom-center { bottom: var(--oy); left: calc(50% - 180px); transform-origin: bottom center; flex-direction: column-reverse; }
+
+.toast {
+  position: relative;
+  padding: 12px 16px 12px 20px;
+  background: rgba(11, 9, 20, 0.86);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  overflow: hidden;
+  animation: in 0.22s ease-out both;
+}
+.toast.out { animation: out 0.22s ease-in both; }
+.toast::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--kind); }
+.toast .title { font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--kind); margin-bottom: 2px; }
+.toast .text { font-size: 19px; line-height: 1.25; white-space: pre-wrap; word-wrap: break-word; }
+.toast .life { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--kind); opacity: 0.6; transform-origin: left; }
+
+@keyframes in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes out { from { opacity: 1; } to { opacity: 0; transform: translateX(24px); } }

@@ -1,0 +1,11 @@
+{
+  "name": "vimp-timeweather",
+  "title": "Time and Weather",
+  "version": "1.0.0",
+  "kind": "server",
+  "summary": "One clock and one weather for every player, kept by the server: staff commands, a weather cycle, saved.",
+  "authors": ["Atomik0"],
+  "license": "MIT",
+  "minVimp": "0.2.9",
+  "tags": ["world", "weather", "time", "admin"]
+}

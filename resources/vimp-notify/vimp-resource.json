@@ -1,0 +1,12 @@
+{
+  "name": "vimp-notify",
+  "title": "Notifications",
+  "version": "1.0.0",
+  "kind": "server",
+  "summary": "Notifications on screen for players and other resources: an export, an event and /notify for staff.",
+  "authors": ["Atomik0"],
+  "license": "MIT",
+  "minVimp": "0.2.9",
+  "tags": ["hud", "library", "ui"],
+  "convars": []
+}
