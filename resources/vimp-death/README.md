@@ -2,7 +2,7 @@
 
 When a player dies: a death screen with a countdown, then they are back, healed, at the nearest hospital
 (`hospitals.lua`). If the game brings them back by itself during the countdown they are taken there at once
-(`Config.MoveToHospital`). Words in Spanish or English (`Config.Lang`).
+(`Config.MoveToHospital`). Words in English by default, or Spanish (`Config.Lang = 'es'`; add other languages to `Config.Text`).
 
 - `Config.RespawnSeconds`: the countdown (15 s).
 - `Config.WaitForKey`: the player presses a key to go (`Config.RespawnKey`, they can change it in the key

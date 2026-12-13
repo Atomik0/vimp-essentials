@@ -1,7 +1,7 @@
 {
   "name": "vimp-death",
   "title": "Death and Respawn",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "server",
   "summary": "A death screen with a countdown, then back healed at the nearest hospital; /revive for staff.",
   "authors": ["Atomik0"],

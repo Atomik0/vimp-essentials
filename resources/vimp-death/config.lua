@@ -1,7 +1,7 @@
 Config = {}
 
--- 'es' or 'en': the death screen's words (Config.Text below).
-Config.Lang = 'es'
+-- 'en' or 'es': the death screen's words (Config.Text below; add your own language there).
+Config.Lang = 'en'
 
 -- Seconds on the death screen before the player is back at a hospital (5 to 600).
 Config.RespawnSeconds = 15
