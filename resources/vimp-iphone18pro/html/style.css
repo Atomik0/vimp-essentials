@@ -462,25 +462,41 @@ html, body {
   backdrop-filter: blur(22px);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 26px;
-  padding: 10px 12px;
+  padding: 10px 10px 8px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  align-items: start;
+}
+.dock-tile {
+  background: none;
+  border: none;
+  color: #fff;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.dock-tile > span {
+  font-size: 10px;
+  font-weight: 500;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
 }
 .dock-btn {
   position: relative;
-  width: 54px;
-  height: 54px;
+  width: 50px;
+  height: 50px;
   border-radius: 14px;
-  border: none;
   display: grid;
   place-items: center;
-  cursor: pointer;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.22) inset;
   transition: transform 0.14s ease;
 }
-.dock-btn:hover { transform: translateY(-2px); }
-.dock-btn:active { transform: scale(0.93); }
+.dock-tile:hover .dock-btn { transform: translateY(-2px); }
+.dock-tile:active .dock-btn { transform: scale(0.93); }
 
 /* ---- CABECERAS Y COMPONENTES COMUNES ---- */
 .app-header {

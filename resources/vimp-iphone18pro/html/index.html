@@ -123,19 +123,31 @@
 
           <!-- Dock inferior -->
           <div class="dock">
-            <button class="dock-btn ic-phone" data-open="phone" title="Teléfono">
-              <svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24 11.36 11.36 0 003.58.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11.36 11.36 0 00.57 3.58 1 1 0 01-.25 1.01l-2.2 2.2z"/></svg>
-              <span class="app-badge hidden" id="badge-phone">0</span>
+            <button class="dock-tile" data-open="phone" title="Teléfono">
+              <div class="dock-btn ic-phone">
+                <svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24 11.36 11.36 0 003.58.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11.36 11.36 0 00.57 3.58 1 1 0 01-.25 1.01l-2.2 2.2z"/></svg>
+                <span class="app-badge hidden" id="badge-phone">0</span>
+              </div>
+              <span>Teléfono</span>
             </button>
-            <button class="dock-btn ic-contacts" data-open="contacts" title="Contactos">
-              <svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2.25c-4.2 0-7.75 2.15-7.75 4.75V20a1 1 0 001 1h13.5a1 1 0 001-1v-1c0-2.6-3.55-4.75-7.75-4.75z"/></svg>
+            <button class="dock-tile" data-open="contacts" title="Contactos">
+              <div class="dock-btn ic-contacts">
+                <svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2.25c-4.2 0-7.75 2.15-7.75 4.75V20a1 1 0 001 1h13.5a1 1 0 001-1v-1c0-2.6-3.55-4.75-7.75-4.75z"/></svg>
+              </div>
+              <span>Contactos</span>
             </button>
-            <button class="dock-btn ic-messages" data-open="messages" title="Mensajes">
-              <svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 00-2 2v13a2 2 0 002 2h3.5l3.7 3.2a.8.8 0 001.3-.6V19H20a2 2 0 002-2V4a2 2 0 00-2-2z"/></svg>
-              <span class="app-badge hidden" id="badge-messages">0</span>
+            <button class="dock-tile" data-open="messages" title="Mensajes">
+              <div class="dock-btn ic-messages">
+                <svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 00-2 2v13a2 2 0 002 2h3.5l3.7 3.2a.8.8 0 001.3-.6V19H20a2 2 0 002-2V4a2 2 0 00-2-2z"/></svg>
+                <span class="app-badge hidden" id="badge-messages">0</span>
+              </div>
+              <span>Mensajes</span>
             </button>
-            <button class="dock-btn ic-settings" data-open="settings" title="Ajustes">
-              <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.96 7.96 0 00.06-.94 7.96 7.96 0 00-.06-.94l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.6-.22l-2.39.96a7.28 7.28 0 00-1.63-.94l-.36-2.54a.5.5 0 00-.5-.42h-3.84a.5.5 0 00-.5.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 00-.6.22L2.71 8.84a.5.5 0 00.12.64l2.03 1.58a7.96 7.96 0 00-.06.94c0 .32.02.63.06.94L2.83 14.52a.5.5 0 00-.12.64l1.92 3.32a.5.5 0 00.6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 00.5.42h3.84a.5.5 0 00.5-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96a.5.5 0 00.6-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1115.5 12 3.5 3.5 0 0112 15.5z"/></svg>
+            <button class="dock-tile" data-open="settings" title="Ajustes">
+              <div class="dock-btn ic-settings">
+                <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.96 7.96 0 00.06-.94 7.96 7.96 0 00-.06-.94l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.6-.22l-2.39.96a7.28 7.28 0 00-1.63-.94l-.36-2.54a.5.5 0 00-.5-.42h-3.84a.5.5 0 00-.5.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 00-.6.22L2.71 8.84a.5.5 0 00.12.64l2.03 1.58a7.96 7.96 0 00-.06.94c0 .32.02.63.06.94L2.83 14.52a.5.5 0 00-.12.64l1.92 3.32a.5.5 0 00.6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 00.5.42h3.84a.5.5 0 00.5-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96a.5.5 0 00.6-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1115.5 12 3.5 3.5 0 0112 15.5z"/></svg>
+              </div>
+              <span>Ajustes</span>
             </button>
           </div>
         </div>
