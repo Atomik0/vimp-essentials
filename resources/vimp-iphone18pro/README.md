@@ -11,18 +11,15 @@ Recurso de servidor para **VI:MP** que añade un **iPhone 18 Pro** interactivo c
 - **Aplicaciones incluidas**:
   1. **Teléfono**: teclado numérico con tonos DTMF, historial de llamadas (entrantes, salientes, perdidas y duración), favoritos y pantalla de llamada con **Silenciar**, **Altavoz** y conexión de voz nativa de VI:MP (compatible también con `pma-voice`).
   2. **Contactos**: agenda persistente con buscador, tarjeta propia con copia rápida de número, favoritos, notas y accesos directos para llamar o enviar mensaje.
-  3. **Mensajes (iMessage)**: chats SMS persistentes (funcionan aunque el destinatario esté desconectado) y envío de **ubicación GPS** con marcado directo de ruta (`SetNewWaypoint`).
-  4. **Notas**: bloc de notas persistente en base de datos.
-  5. **Calculadora**: calculadora estilo iOS totalmente funcional.
-  6. **Mundo y Reloj**: hora del juego, coordenadas GPS, rumbo, velocidad, salud y cronómetro sincronizado con la Isla Dinámica.
-  7. **YouTube**: reproductor de videos integrado pegando cualquier URL o ID de YouTube, videos destacados, biblioteca de guardados persistente en base de datos, integración con la Isla Dinámica y reproducción directa de enlaces compartidos por Mensajes.
-  8. **Anuncios / Mercado**: tablón público persistente por categorías (Vehículos, Servicios, Trabajo, Eventos, Otros) con acceso directo para llamar o enviar SMS al anunciante.
-  9. **Servicios / Emergencias**: envía alertas con tu GPS actual a Policía 911, EMS, Mecánico, Taxi o Staff; panel de alertas con marcado de ruta GPS, llamada y resolución.
-  10. **Mapas GPS**: guarda ubicaciones favoritas con tus coordenadas actuales, consulta la distancia en metros y marca la ruta al instante (`SetNewWaypoint`).
-  11. **Radio FM**: emisoras online en vivo + soporte para URLs de stream personalizadas, control de volumen e integración con la Isla Dinámica (sigue sonando con el teléfono cerrado).
-  12. **Alarmas y Temporizador**: cuenta regresiva en vivo en la Isla Dinámica y alarmas ligadas a la hora del juego.
-  13. **Cartera (VI:MP Pay)**: tarjeta Titanium con saldo persistente, transferencias instantáneas por número de teléfono e historial de movimientos.
-  14. **Ajustes**: 4 acabados de Titanio (Desierto, Natural, Negro, Azul), 6 fondos de pantalla, 4 tonos de llamada sintetizados, modo silencio (también desde el botón físico de Acción) y modo oscuro/claro.
+  3. **Mensajes (iMessage)**: chats SMS persistentes (funcionan aunque el destinatario esté desconectado), envío de **ubicación GPS** con marcado directo de ruta (`SetNewWaypoint`) y reproducción directa de enlaces de YouTube compartidos.
+  4. **YouTube**: reproductor de videos integrado pegando cualquier URL o ID de YouTube, videos destacados, biblioteca de guardados persistente en base de datos e integración con la Isla Dinámica.
+  5. **Radio FM**: emisoras online en vivo + soporte para URLs de stream personalizadas, control de volumen e integración con la Isla Dinámica (sigue sonando con el teléfono cerrado).
+  6. **Anuncios / Mercado**: tablón público persistente por categorías (Vehículos, Servicios, Trabajo, Eventos, Otros) con acceso directo para llamar o enviar SMS al anunciante.
+  7. **Servicios / Emergencias**: envía alertas con tu GPS actual a Policía 911, EMS, Mecánico, Taxi o Staff; panel de alertas con marcado de ruta GPS, llamada y resolución.
+  8. **Mapas GPS**: guarda ubicaciones favoritas con tus coordenadas actuales, consulta la distancia en metros y marca la ruta al instante (`SetNewWaypoint`).
+  9. **Cartera (VI:MP Pay)**: tarjeta Titanium con saldo persistente, transferencias instantáneas por número de teléfono e historial de movimientos (desactivable con `Config.EnableWallet = false`).
+  10. **Notas**: bloc de notas persistente en base de datos.
+  11. **Ajustes**: 4 acabados de Titanio (Desierto, Natural, Negro, Azul), 6 fondos de pantalla, 4 tonos de llamada sintetizados, modo silencio (también desde el botón físico de Acción) y modo oscuro/claro.
 
 ## Instalación
 

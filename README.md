@@ -11,7 +11,7 @@ They work alone; when `vimp-notify` runs, the others use it for their messages.
 | [vimp-death](resources/vimp-death) | A death screen with a countdown, then back healed at the nearest hospital; `/revive` for staff |
 | [vimp-whitelist](resources/vimp-whitelist) | Only listed players join; `/wl add`, `/wl last` (who was turned away), `/wl accept` |
 | [vimp-guard](resources/vimp-guard) | Protections: connection floods, players per address, a lockdown, names, chat spam and links, teleports, hits; strikes, kicks and bans |
-| [vimp-iphone18pro](resources/vimp-iphone18pro) | iPhone 18 Pro with Dynamic Island, persistent phone numbers (oxmysql), contacts, voice calls, SMS, YouTube, classified ads, 911 services, GPS maps, FM radio, alarms/timers, wallet (VI:MP Pay), notes, calculator and settings |
+| [vimp-iphone18pro](resources/vimp-iphone18pro) | iPhone 18 Pro with Dynamic Island, persistent phone numbers (oxmysql), contacts, voice calls, SMS, YouTube, FM radio, classified ads, 911 services, GPS maps, wallet (VI:MP Pay), notes and settings |
 
 ```cfg
 ensure oxmysql

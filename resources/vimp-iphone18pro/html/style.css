@@ -390,8 +390,8 @@ html, body {
 .app-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 11px 8px;
-  margin-top: 12px;
+  gap: 18px 10px;
+  margin-top: 20px;
   margin-bottom: auto;
 }
 .app-tile {
@@ -401,21 +401,21 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   cursor: pointer;
   font-family: inherit;
 }
 .app-tile span {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 500;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
   white-space: nowrap;
 }
 .app-icon {
   position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: 13px;
+  width: 55px;
+  height: 55px;
+  border-radius: 15px;
   display: grid;
   place-items: center;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.34), 0 1px 0 rgba(255, 255, 255, 0.25) inset;
@@ -423,7 +423,7 @@ html, body {
 }
 .app-tile:hover .app-icon { transform: scale(1.05); }
 .app-tile:active .app-icon { transform: scale(0.93); }
-.app-icon svg, .dock-btn svg { width: 25px; height: 25px; fill: #fff; }
+.app-icon svg, .dock-btn svg { width: 28px; height: 28px; fill: #fff; }
 
 .ic-phone { background: linear-gradient(180deg, #4cd964 0%, #28b446 100%); }
 .ic-contacts { background: linear-gradient(180deg, #8e8e93 0%, #58585e 100%); }
@@ -468,6 +468,7 @@ html, body {
   align-items: center;
 }
 .dock-btn {
+  position: relative;
   width: 54px;
   height: 54px;
   border-radius: 14px;

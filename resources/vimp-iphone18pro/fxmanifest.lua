@@ -3,7 +3,7 @@ game 'gta5'
 lua54 'yes'
 
 name 'vimp-iphone18pro'
-description 'iPhone 18 Pro con Isla Dinámica, contactos, llamadas con voz, SMS, YouTube, anuncios, servicios, mapas GPS, radio FM, alarmas y cartera'
+description 'iPhone 18 Pro con Isla Dinámica, contactos, llamadas con voz, SMS, YouTube, Radio FM, anuncios, servicios, mapas GPS, cartera y notas'
 version '1.2.0'
 
 dependency 'oxmysql'

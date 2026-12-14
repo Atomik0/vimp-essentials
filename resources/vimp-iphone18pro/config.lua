@@ -24,7 +24,9 @@ Config.MaxAds = 60
 Config.MaxPlaces = 80
 Config.MaxTransactions = 60
 
--- Cartera / Apple Pay: saldo inicial para cuentas nuevas (sobreescribible con `set vimp_phone_starting_balance 5000`)
+-- Cartera / Apple Pay: activa o desactiva la app de Cartera (por si el servidor usa otro sistema de economía)
+Config.EnableWallet = true
+-- Saldo inicial para cuentas nuevas (sobreescribible con `set vimp_phone_starting_balance 5000`)
 Config.StartingBalance = 5000
 
 -- Servicios / Emergencias: si es true, todos pueden ver el tablón de alertas (útil sin roles configurados);

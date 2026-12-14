@@ -47,16 +47,12 @@ const state = {
   canDispatch: true,
   selectedService: 'police',
   serviceTab: 'request',
-  wallet: { balance: 0, transactions: [] },
+  wallet: { enabled: true, balance: 0, transactions: [] },
   radio: { playing: false, station: null, volume: 0.45 },
-  timer: { running: false, remainingMs: 0, lastTick: 0 },
-  alarms: [],
-  lastAlarmKey: '',
   selectedContactId: null,
   activeChatPeer: null,
   call: null,          // { callId, mode: 'outgoing'|'incoming'|'active', number, name, startedAt, muted, speaker, minimized }
   toast: null,         // { title, sub, icon, color, expiresAt }
-  stopwatch: { running: false, elapsedMs: 0, lastTick: 0 },
 };
 
 // ---- Motor de sonido Web Audio API (sin archivos externos) -----------------------------------------
@@ -301,28 +297,7 @@ function renderDynamicIsland() {
     return;
   }
 
-  // 4. Temporizador activo
-  if (state.timer.running && state.timer.remainingMs > 0) {
-    const txt = formatDuration(Math.ceil(state.timer.remainingMs / 1000));
-    const key = `timer:${txt}`;
-    setScreenDiMode('pill');
-    if (key !== lastDiKey) {
-      lastDiKey = key;
-      di.className = 'dynamic-island di-pill';
-      content.innerHTML = `
-        <div class="di-left">
-          <div class="di-dot-icon orange">⏳</div>
-          <div class="di-title">Timer</div>
-        </div>
-        <div class="di-timer" style="color:#ff9f0a">${txt}</div>
-      `;
-      di.onclick = () => openApp('alarms');
-    }
-    renderExternalIsland();
-    return;
-  }
-
-  // 5. YouTube reproduciendo en segundo plano
+  // 4. YouTube reproduciendo en segundo plano
   if (state.youtubePlaying) {
     const key = `yt:${state.youtubePlaying.videoId}`;
     setScreenDiMode('pill');
@@ -342,7 +317,7 @@ function renderDynamicIsland() {
     return;
   }
 
-  // 6. Radio FM sonando
+  // 5. Radio FM sonando
   if (state.radio.playing && state.radio.station) {
     const key = `radio:${state.radio.station.id}:${state.radio.station.name}`;
     setScreenDiMode('pill');
@@ -362,28 +337,7 @@ function renderDynamicIsland() {
     return;
   }
 
-  // 7. Cronómetro activo
-  if (state.stopwatch.running) {
-    const txt = formatStopwatch(state.stopwatch.elapsedMs);
-    const key = `sw:${txt}`;
-    setScreenDiMode('pill');
-    if (key !== lastDiKey) {
-      lastDiKey = key;
-      di.className = 'dynamic-island di-pill';
-      content.innerHTML = `
-        <div class="di-left">
-          <div class="di-dot-icon orange">⏱</div>
-          <div class="di-title">Crono</div>
-        </div>
-        <div class="di-timer" style="color:#ff9f0a">${txt}</div>
-      `;
-      di.onclick = () => openApp('weather');
-    }
-    renderExternalIsland();
-    return;
-  }
-
-  // 8. Reposo
+  // 6. Reposo
   setScreenDiMode('idle');
   if (lastDiKey !== 'idle') {
     lastDiKey = 'idle';
@@ -456,13 +410,11 @@ function openApp(appName) {
     showNotesPane('notesListPane');
     renderNotes();
   }
-  if (appName === 'weather') renderTelemetry();
   if (appName === 'youtube') renderYoutube();
   if (appName === 'ads') { showAdsPane('adsListPane'); renderAds(); }
   if (appName === 'services') renderServices();
   if (appName === 'maps') renderPlaces();
   if (appName === 'radio') renderRadio();
-  if (appName === 'alarms') { renderTimer(); renderAlarms(); }
   if (appName === 'wallet') renderWallet();
   if (appName === 'settings') renderSettings();
 }
@@ -483,6 +435,8 @@ function applyAccountUI() {
   $('myCardNumber').textContent = state.account.number;
   $('myCardAvatar').textContent = initialsOf(state.account.ownerName);
   $('setMyNumber').textContent = state.account.number;
+  const walletTile = $('tile-wallet');
+  if (walletTile) walletTile.classList.toggle('hidden', state.wallet.enabled === false);
   updateBadges();
 }
 
@@ -497,16 +451,10 @@ function renderTelemetry() {
   $('homeHeading').textContent = `${card} ${t.heading}°`;
   $('homeSpeed').textContent = modeStr;
 
-  $('wTime').textContent = hhmm;
-  $('wStatus').textContent = modeStr;
-  $('wCoords').textContent = `${t.x}, ${t.y}, ${t.z}`;
-  $('wHeading').textContent = `${t.heading}° (${card})`;
-  $('wHealth').textContent = `${t.health}%`;
   if ($('mapsCurrentCoords')) {
     $('mapsCurrentCoords').textContent = `${t.x}, ${t.y}, ${t.z}`;
     $('mapsCurrentDir').textContent = `${card} ${t.heading}°`;
   }
-  checkGameAlarms(t.hour, t.minute);
 }
 
 function updateBadges() {
@@ -871,84 +819,6 @@ function renderNotes() {
   });
 }
 
-// ---- APP: CALCULADORA ------------------------------------------------------------------------------
-
-const calc = { cur: '0', prev: null, op: null, fresh: true };
-
-function buildCalculator() {
-  const keys = [
-    ['AC', 'fn'], ['±', 'fn'], ['%', 'fn'], ['÷', 'op'],
-    ['7', ''], ['8', ''], ['9', ''], ['×', 'op'],
-    ['4', ''], ['5', ''], ['6', ''], ['−', 'op'],
-    ['1', ''], ['2', ''], ['3', ''], ['+', 'op'],
-    ['0', 'zero'], ['.', ''], ['=', 'op'],
-  ];
-  const grid = $('calcGrid');
-  grid.innerHTML = '';
-  for (const [lbl, cls] of keys) {
-    const b = document.createElement('button');
-    b.className = `c-btn ${cls}`;
-    b.textContent = lbl;
-    b.onclick = () => calcPress(lbl);
-    grid.appendChild(b);
-  }
-}
-
-function calcPress(k) {
-  if (k === 'AC') {
-    calc.cur = '0'; calc.prev = null; calc.op = null; calc.fresh = true;
-  } else if (k === '±') {
-    calc.cur = String(-parseFloat(calc.cur || '0'));
-  } else if (k === '%') {
-    calc.cur = String(parseFloat(calc.cur || '0') / 100);
-  } else if (['+', '−', '×', '÷'].includes(k)) {
-    if (calc.op && !calc.fresh) calcEval();
-    calc.prev = parseFloat(calc.cur);
-    calc.op = k;
-    calc.fresh = true;
-  } else if (k === '=') {
-    calcEval();
-    calc.op = null;
-  } else if (k === '.') {
-    if (calc.fresh) { calc.cur = '0.'; calc.fresh = false; }
-    else if (!calc.cur.includes('.')) calc.cur += '.';
-  } else {
-    if (calc.fresh || calc.cur === '0') { calc.cur = k; calc.fresh = false; }
-    else if (calc.cur.length < 11) calc.cur += k;
-  }
-  $('calcExpr').textContent = calc.op ? `${calc.prev} ${calc.op}` : '';
-  $('calcVal').textContent = calc.cur;
-}
-
-function calcEval() {
-  if (calc.prev === null || !calc.op) return;
-  const a = calc.prev;
-  const b = parseFloat(calc.cur);
-  let r = b;
-  if (calc.op === '+') r = a + b;
-  else if (calc.op === '−') r = a - b;
-  else if (calc.op === '×') r = a * b;
-  else if (calc.op === '÷') r = b === 0 ? 'Error' : a / b;
-  calc.cur = typeof r === 'number' ? String(Number(r.toFixed(6))) : r;
-  calc.prev = typeof r === 'number' ? r : null;
-  calc.fresh = true;
-}
-
-// ---- CRONÓMETRO (integrado con Isla Dinámica) ------------------------------------------------------
-
-function formatStopwatch(ms) {
-  const tenths = Math.floor(ms / 100) % 10;
-  const totalSec = Math.floor(ms / 1000);
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${pad(m)}:${pad(s)}.${tenths}`;
-}
-
-function renderStopwatch() {
-  $('swDisplay').textContent = formatStopwatch(state.stopwatch.elapsedMs);
-  $('btnSwToggle').textContent = state.stopwatch.running ? 'Pausar' : 'Iniciar';
-}
-
 // ---- APP: YOUTUBE ----------------------------------------------------------------------------------
 
 const YT_FEATURED = [
@@ -1246,76 +1116,6 @@ function renderRadio() {
   });
 }
 
-// ---- APP: ALARMAS Y TEMPORIZADOR -------------------------------------------------------------------
-
-function loadAlarms() {
-  try {
-    const raw = localStorage.getItem('vimp_phone_alarms');
-    if (raw) state.alarms = JSON.parse(raw) || [];
-  } catch {}
-}
-function saveAlarms() {
-  try { localStorage.setItem('vimp_phone_alarms', JSON.stringify(state.alarms)); } catch {}
-}
-
-function triggerAlarmSound(title, sub) {
-  if (!state.account.silent) {
-    for (let i = 0; i < 3; i++) {
-      playTone(880, 160, 0.08, 'triangle', i * 320);
-      playTone(1175, 160, 0.08, 'triangle', i * 320 + 140);
-    }
-  }
-  showIslandToast(title, sub, 'info');
-  if (!state.open) renderExternalIsland({ title, body: sub });
-}
-
-function checkGameAlarms(hour, minute) {
-  const key = `${pad(hour)}:${pad(minute)}`;
-  if (key === state.lastAlarmKey) return;
-  state.lastAlarmKey = key;
-  for (const a of state.alarms) {
-    if (a.enabled && a.hour === hour && a.minute === minute) {
-      triggerAlarmSound(`⏰ Alarma ${key}`, a.label || 'Hora del juego');
-    }
-  }
-}
-
-function renderTimer() {
-  $('timerDisplay').textContent = formatDuration(Math.ceil(state.timer.remainingMs / 1000));
-  $('btnTimerToggle').textContent = state.timer.running ? 'Pausar' : 'Iniciar';
-}
-
-function renderAlarms() {
-  const list = $('alarmsList');
-  if (!state.alarms.length) {
-    list.innerHTML = '<div class="empty-state">No hay alarmas programadas.</div>';
-    return;
-  }
-  list.innerHTML = state.alarms.map((a, idx) => `
-    <div class="list-row">
-      <div class="row-main">
-        <div class="row-title" style="font-size:18px">${pad(a.hour)}:${pad(a.minute)}</div>
-        <div class="row-sub">${esc(a.label || 'Alarma')}</div>
-      </div>
-      <input type="checkbox" data-alarm-toggle="${idx}" ${a.enabled ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--green)" />
-      <button class="yt-del" data-alarm-del="${idx}">✕</button>
-    </div>
-  `).join('');
-  list.querySelectorAll('[data-alarm-toggle]').forEach((cb) => {
-    cb.onchange = () => {
-      state.alarms[Number(cb.dataset.alarmToggle)].enabled = cb.checked;
-      saveAlarms();
-    };
-  });
-  list.querySelectorAll('[data-alarm-del]').forEach((btn) => {
-    btn.onclick = () => {
-      state.alarms.splice(Number(btn.dataset.alarmDel), 1);
-      saveAlarms();
-      renderAlarms();
-    };
-  });
-}
-
 // ---- APP: CARTERA / APPLE PAY ----------------------------------------------------------------------
 
 function renderWallet() {
@@ -1405,7 +1205,7 @@ function bindEvents() {
   };
   $('widgetMyNumber').onclick = copyMyNum;
   $('btnCopyMyNumber').onclick = copyMyNum;
-  $('widgetWorld').onclick = () => openApp('weather');
+  $('widgetWorld').onclick = () => openApp('maps');
 
   // Teléfono
   $('btnDialBack').onclick = () => { state.dial = state.dial.slice(0, -1); renderDial(); };
@@ -1524,20 +1324,6 @@ function bindEvents() {
     showNotesPane('notesListPane');
   };
 
-  // Cronómetro
-  $('btnSwToggle').onclick = () => {
-    state.stopwatch.running = !state.stopwatch.running;
-    if (state.stopwatch.running) state.stopwatch.lastTick = performance.now();
-    renderStopwatch();
-    renderDynamicIsland();
-  };
-  $('btnSwReset').onclick = () => {
-    state.stopwatch.running = false;
-    state.stopwatch.elapsedMs = 0;
-    renderStopwatch();
-    renderDynamicIsland();
-  };
-
   // YouTube
   const playFromInput = () => {
     const raw = ($('ytUrlInput').value || '').trim();
@@ -1639,43 +1425,6 @@ function bindEvents() {
     playRadioStation({ id: 'custom', name: 'Emisora personalizada', genre: url.slice(0, 32), url });
   };
 
-  // Alarmas y Temporizador
-  document.querySelectorAll('[data-timer-sec]').forEach((b) => {
-    b.onclick = () => {
-      state.timer.remainingMs = Number(b.dataset.timerSec) * 1000;
-      state.timer.running = true;
-      state.timer.lastTick = performance.now();
-      renderTimer();
-      renderDynamicIsland();
-    };
-  });
-  $('btnTimerToggle').onclick = () => {
-    if (state.timer.remainingMs <= 0) state.timer.remainingMs = 60000;
-    state.timer.running = !state.timer.running;
-    if (state.timer.running) state.timer.lastTick = performance.now();
-    renderTimer();
-    renderDynamicIsland();
-  };
-  $('btnTimerReset').onclick = () => {
-    state.timer.running = false;
-    state.timer.remainingMs = 0;
-    renderTimer();
-    renderDynamicIsland();
-  };
-  $('btnAddAlarm').onclick = () => {
-    const h = Math.floor(Number($('alarmHour').value));
-    const m = Math.floor(Number($('alarmMin').value));
-    if (isNaN(h) || h < 0 || h > 23 || isNaN(m) || m < 0 || m > 59) {
-      showIslandToast('Hora inválida', 'Usa formato 00-23 y 00-59', 'error');
-      return;
-    }
-    state.alarms.push({ hour: h, minute: m, label: ($('alarmLabel').value || '').trim() || 'Alarma', enabled: true });
-    $('alarmLabel').value = '';
-    saveAlarms();
-    renderAlarms();
-    showIslandToast('Alarma guardada', `${pad(h)}:${pad(m)} (hora del juego)`, 'success');
-  };
-
   // Cartera / Apple Pay
   $('btnPaySend').onclick = () => {
     const to = normalizeNumber($('payTo').value);
@@ -1731,31 +1480,11 @@ function bindEvents() {
 // ---- Tick para cronómetro y temporizador de llamada ------------------------------------------------
 
 setInterval(() => {
-  if (state.stopwatch.running) {
-    const now = performance.now();
-    state.stopwatch.elapsedMs += now - state.stopwatch.lastTick;
-    state.stopwatch.lastTick = now;
-    if (state.currentApp === 'weather') renderStopwatch();
-    if (!state.call && !state.toast) renderDynamicIsland();
-  }
-  if (state.timer.running) {
-    const now = performance.now();
-    state.timer.remainingMs = Math.max(0, state.timer.remainingMs - (now - state.timer.lastTick));
-    state.timer.lastTick = now;
-    if (state.currentApp === 'alarms') renderTimer();
-    if (state.timer.remainingMs <= 0) {
-      state.timer.running = false;
-      if (state.currentApp === 'alarms') renderTimer();
-      triggerAlarmSound('⏳ Temporizador finalizado', 'El tiempo ha terminado');
-    } else if (!state.call && !state.toast) {
-      renderDynamicIsland();
-    }
-  }
   if (state.call && state.call.mode === 'active') {
     if (!state.call.minimized) renderCallOverlay();
     renderDynamicIsland();
   }
-}, 200);
+}, 250);
 
 // ---- Mensajes desde client.lua (NUI) ---------------------------------------------------------------
 
@@ -1972,16 +1701,11 @@ window.addEventListener('message', (e) => {
 
 // ---- Arranque --------------------------------------------------------------------------------------
 
-loadAlarms();
 buildKeypad();
-buildCalculator();
 bindEvents();
 applyAccountUI();
 renderTelemetry();
-renderStopwatch();
 renderRadio();
-renderTimer();
-renderAlarms();
 
 // Modo vista previa en navegador (fuera de VI:MP)
 if (typeof GetParentResourceName !== 'function') {

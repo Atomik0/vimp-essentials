@@ -433,6 +433,7 @@ local function buildSyncPayload(src)
         alerts = fetchAlerts(src, acc.phone_number),
         canDispatch = canSeeDispatch(src),
         wallet = {
+            enabled = Config.EnableWallet ~= false,
             balance = ensureWalletBalance(acc.phone_number),
             transactions = fetchTransactions(acc.phone_number),
         },
