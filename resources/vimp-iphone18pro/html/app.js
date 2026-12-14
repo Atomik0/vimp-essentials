@@ -214,46 +214,64 @@ function showIslandToast(title, sub = '', kind = 'info') {
   }, 3000);
 }
 
+let lastDiKey = '';
+
+function setScreenDiMode(mode) {
+  const scr = $('screen');
+  scr.classList.toggle('di-state-pill', mode === 'pill');
+  scr.classList.toggle('di-state-wide', mode === 'wide');
+}
+
 function renderDynamicIsland() {
   const di = $('dynamicIsland');
   const content = $('diContent');
-  di.onclick = null;
 
   // 1. Llamada entrante (prioridad máxima si está minimizada o en cualquier pantalla)
   if (state.call && state.call.mode === 'incoming') {
-    di.className = 'dynamic-island di-expanded';
-    content.innerHTML = `
-      <div class="di-left">
-        <div class="di-dot-icon green">📞</div>
-        <div class="di-text-col">
-          <div class="di-title">${esc(state.call.name)}</div>
-          <div class="di-sub">Llamada entrante · ${esc(state.call.number)}</div>
+    const key = `inc:${state.call.callId}:${state.call.name}:${state.call.number}`;
+    setScreenDiMode('wide');
+    if (key !== lastDiKey) {
+      lastDiKey = key;
+      di.className = 'dynamic-island di-expanded';
+      content.innerHTML = `
+        <div class="di-left">
+          <div class="di-dot-icon green">📞</div>
+          <div class="di-text-col">
+            <div class="di-title">${esc(state.call.name)}</div>
+            <div class="di-sub">Llamada entrante · ${esc(state.call.number)}</div>
+          </div>
         </div>
-      </div>
-      <div class="di-actions">
-        <button class="di-btn decline" id="diDecline">✕</button>
-        <button class="di-btn accept" id="diAccept">📞</button>
-      </div>
-    `;
-    $('diDecline').onclick = (e) => { e.stopPropagation(); declineCall(); };
-    $('diAccept').onclick = (e) => { e.stopPropagation(); acceptCall(); };
-    di.onclick = () => { state.call.minimized = false; renderCallOverlay(); };
+        <div class="di-actions">
+          <button class="di-btn decline" id="diDecline">✕</button>
+          <button class="di-btn accept" id="diAccept">📞</button>
+        </div>
+      `;
+      $('diDecline').onclick = (e) => { e.stopPropagation(); declineCall(); };
+      $('diAccept').onclick = (e) => { e.stopPropagation(); acceptCall(); };
+      di.onclick = () => { state.call.minimized = false; renderCallOverlay(); };
+    }
     renderExternalIsland();
     return;
   }
 
   // 2. Notificación temporal / Toast
   if (state.toast) {
-    di.className = 'dynamic-island di-toast';
-    content.innerHTML = `
-      <div class="di-left">
-        <div class="di-dot-icon ${state.toast.color}">${state.toast.icon}</div>
-        <div class="di-text-col">
-          <div class="di-title">${esc(state.toast.title)}</div>
-          ${state.toast.sub ? `<div class="di-sub">${esc(state.toast.sub)}</div>` : ''}
+    const key = `toast:${state.toast.title}:${state.toast.sub}:${state.toast.color}`;
+    setScreenDiMode('wide');
+    if (key !== lastDiKey) {
+      lastDiKey = key;
+      di.className = 'dynamic-island di-toast';
+      di.onclick = null;
+      content.innerHTML = `
+        <div class="di-left">
+          <div class="di-dot-icon ${state.toast.color}">${state.toast.icon}</div>
+          <div class="di-text-col">
+            <div class="di-title">${esc(state.toast.title)}</div>
+            ${state.toast.sub ? `<div class="di-sub">${esc(state.toast.sub)}</div>` : ''}
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    }
     renderExternalIsland();
     return;
   }
@@ -262,85 +280,117 @@ function renderDynamicIsland() {
   if (state.call && (state.call.mode === 'active' || state.call.mode === 'outgoing')) {
     const secs = state.call.mode === 'active' ? (Date.now() - state.call.startedAt) / 1000 : 0;
     const label = state.call.mode === 'active' ? formatDuration(secs) : 'Llamando...';
-    di.className = 'dynamic-island di-pill';
-    content.innerHTML = `
-      <div class="di-left">
-        <div class="di-dot-icon green">📞</div>
-        <div class="di-title">${esc(state.call.name)}</div>
-      </div>
-      <div class="di-timer">${label}</div>
-    `;
-    di.onclick = () => {
-      state.call.minimized = false;
-      renderCallOverlay();
-    };
+    const key = `call:${state.call.callId}:${label}`;
+    setScreenDiMode('pill');
+    if (key !== lastDiKey) {
+      lastDiKey = key;
+      di.className = 'dynamic-island di-pill';
+      content.innerHTML = `
+        <div class="di-left">
+          <div class="di-dot-icon green">📞</div>
+          <div class="di-title">${esc(state.call.name)}</div>
+        </div>
+        <div class="di-timer">${label}</div>
+      `;
+      di.onclick = () => {
+        state.call.minimized = false;
+        renderCallOverlay();
+      };
+    }
     renderExternalIsland();
     return;
   }
 
   // 4. Temporizador activo
   if (state.timer.running && state.timer.remainingMs > 0) {
-    di.className = 'dynamic-island di-pill';
-    content.innerHTML = `
-      <div class="di-left">
-        <div class="di-dot-icon orange">⏳</div>
-        <div class="di-title">Temporizador</div>
-      </div>
-      <div class="di-timer" style="color:#ff9f0a">${formatDuration(Math.ceil(state.timer.remainingMs / 1000))}</div>
-    `;
-    di.onclick = () => openApp('alarms');
+    const txt = formatDuration(Math.ceil(state.timer.remainingMs / 1000));
+    const key = `timer:${txt}`;
+    setScreenDiMode('pill');
+    if (key !== lastDiKey) {
+      lastDiKey = key;
+      di.className = 'dynamic-island di-pill';
+      content.innerHTML = `
+        <div class="di-left">
+          <div class="di-dot-icon orange">⏳</div>
+          <div class="di-title">Timer</div>
+        </div>
+        <div class="di-timer" style="color:#ff9f0a">${txt}</div>
+      `;
+      di.onclick = () => openApp('alarms');
+    }
     renderExternalIsland();
     return;
   }
 
   // 5. YouTube reproduciendo en segundo plano
   if (state.youtubePlaying) {
-    di.className = 'dynamic-island di-pill';
-    content.innerHTML = `
-      <div class="di-left">
-        <div class="di-dot-icon red">▶</div>
-        <div class="di-title">${esc(state.youtubePlaying.title)}</div>
-      </div>
-      <div class="di-timer" style="color:#ff453a">YT</div>
-    `;
-    di.onclick = () => openApp('youtube');
+    const key = `yt:${state.youtubePlaying.videoId}`;
+    setScreenDiMode('pill');
+    if (key !== lastDiKey) {
+      lastDiKey = key;
+      di.className = 'dynamic-island di-pill';
+      content.innerHTML = `
+        <div class="di-left">
+          <div class="di-dot-icon red">▶</div>
+          <div class="di-title">${esc(state.youtubePlaying.title)}</div>
+        </div>
+        <div class="di-timer" style="color:#ff453a">YT</div>
+      `;
+      di.onclick = () => openApp('youtube');
+    }
     renderExternalIsland();
     return;
   }
 
   // 6. Radio FM sonando
   if (state.radio.playing && state.radio.station) {
-    di.className = 'dynamic-island di-pill';
-    content.innerHTML = `
-      <div class="di-left">
-        <div class="di-dot-icon red">🎵</div>
-        <div class="di-title">${esc(state.radio.station.name)}</div>
-      </div>
-      <div class="di-timer" style="color:#ff375f">FM</div>
-    `;
-    di.onclick = () => openApp('radio');
+    const key = `radio:${state.radio.station.id}:${state.radio.station.name}`;
+    setScreenDiMode('pill');
+    if (key !== lastDiKey) {
+      lastDiKey = key;
+      di.className = 'dynamic-island di-pill';
+      content.innerHTML = `
+        <div class="di-left">
+          <div class="di-dot-icon red">🎵</div>
+          <div class="di-title">${esc(state.radio.station.name)}</div>
+        </div>
+        <div class="di-timer" style="color:#ff375f">FM</div>
+      `;
+      di.onclick = () => openApp('radio');
+    }
     renderExternalIsland();
     return;
   }
 
   // 7. Cronómetro activo
   if (state.stopwatch.running) {
-    di.className = 'dynamic-island di-pill';
-    content.innerHTML = `
-      <div class="di-left">
-        <div class="di-dot-icon orange">⏱</div>
-        <div class="di-title">Cronómetro</div>
-      </div>
-      <div class="di-timer" style="color:#ff9f0a">${formatStopwatch(state.stopwatch.elapsedMs)}</div>
-    `;
-    di.onclick = () => openApp('weather');
+    const txt = formatStopwatch(state.stopwatch.elapsedMs);
+    const key = `sw:${txt}`;
+    setScreenDiMode('pill');
+    if (key !== lastDiKey) {
+      lastDiKey = key;
+      di.className = 'dynamic-island di-pill';
+      content.innerHTML = `
+        <div class="di-left">
+          <div class="di-dot-icon orange">⏱</div>
+          <div class="di-title">Crono</div>
+        </div>
+        <div class="di-timer" style="color:#ff9f0a">${txt}</div>
+      `;
+      di.onclick = () => openApp('weather');
+    }
     renderExternalIsland();
     return;
   }
 
-  // 5. Reposo
-  di.className = 'dynamic-island di-idle';
-  content.innerHTML = '';
+  // 8. Reposo
+  setScreenDiMode('idle');
+  if (lastDiKey !== 'idle') {
+    lastDiKey = 'idle';
+    di.className = 'dynamic-island di-idle';
+    di.onclick = null;
+    content.innerHTML = '';
+  }
   renderExternalIsland();
 }
 
@@ -422,7 +472,10 @@ function openApp(appName) {
 function applyAccountUI() {
   const ip = $('iphone');
   ip.className = `iphone finish-${state.account.finish || 'desert'}${state.account.darkMode ? ' dark-mode' : ''}`;
-  $('screen').className = `screen wp-${state.account.wallpaper || 'titanium-desert'}`;
+  const scr = $('screen');
+  const diPill = scr.classList.contains('di-state-pill');
+  const diWide = scr.classList.contains('di-state-wide');
+  scr.className = `screen wp-${state.account.wallpaper || 'titanium-desert'}${diPill ? ' di-state-pill' : ''}${diWide ? ' di-state-wide' : ''}`;
   $('statusSilentDot').classList.toggle('hidden', !state.account.silent);
   $('homePhoneNumber').textContent = state.account.number;
   $('homeOwnerName').textContent = state.account.ownerName;
