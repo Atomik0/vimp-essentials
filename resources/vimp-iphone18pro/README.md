@@ -15,7 +15,8 @@ Recurso de servidor para **VI:MP** que añade un **iPhone 18 Pro** interactivo c
   4. **Notas**: bloc de notas persistente en base de datos.
   5. **Calculadora**: calculadora estilo iOS totalmente funcional.
   6. **Mundo y Reloj**: hora del juego, coordenadas GPS, rumbo, velocidad, salud y cronómetro sincronizado con la Isla Dinámica.
-  7. **Ajustes**: 4 acabados de Titanio (Desierto, Natural, Negro, Azul), 6 fondos de pantalla, 4 tonos de llamada sintetizados, modo silencio (también desde el botón físico de Acción) y modo oscuro/claro.
+  7. **YouTube**: reproductor de videos integrado pegando cualquier URL o ID de YouTube, videos destacados, biblioteca de guardados persistente en base de datos, integración con la Isla Dinámica y reproducción directa de enlaces compartidos por Mensajes.
+  8. **Ajustes**: 4 acabados de Titanio (Desierto, Natural, Negro, Azul), 6 fondos de pantalla, 4 tonos de llamada sintetizados, modo silencio (también desde el botón físico de Acción) y modo oscuro/claro.
 
 ## Instalación
 

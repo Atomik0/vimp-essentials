@@ -37,6 +37,9 @@ const state = {
   calls: [],
   messages: [],
   notes: [],
+  youtubeSaved: [],
+  youtubeTab: 'explore',
+  youtubePlaying: null, // { videoId, title }
   selectedContactId: null,
   activeChatPeer: null,
   call: null,          // { callId, mode: 'outgoing'|'incoming'|'active', number, name, startedAt, muted, speaker, minimized }
@@ -263,7 +266,22 @@ function renderDynamicIsland() {
     return;
   }
 
-  // 4. Cronómetro activo
+  // 4. YouTube reproduciendo en segundo plano
+  if (state.youtubePlaying) {
+    di.className = 'dynamic-island di-pill';
+    content.innerHTML = `
+      <div class="di-left">
+        <div class="di-dot-icon red">▶</div>
+        <div class="di-title">${esc(state.youtubePlaying.title)}</div>
+      </div>
+      <div class="di-timer" style="color:#ff453a">YT</div>
+    `;
+    di.onclick = () => openApp('youtube');
+    renderExternalIsland();
+    return;
+  }
+
+  // 5. Cronómetro activo
   if (state.stopwatch.running) {
     di.className = 'dynamic-island di-pill';
     content.innerHTML = `
@@ -347,6 +365,7 @@ function openApp(appName) {
     renderNotes();
   }
   if (appName === 'weather') renderTelemetry();
+  if (appName === 'youtube') renderYoutube();
   if (appName === 'settings') renderSettings();
 }
 
@@ -685,17 +704,29 @@ function renderChatMessages() {
   box.innerHTML = msgs.map((m) => {
     const me = m.sender_number === state.account.number;
     const gpsMatch = m.body.match(/^\[GPS:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\]\s*(.*)$/);
+    const ytId = extractYoutubeId(m.body);
     let inner = esc(m.body);
     if (gpsMatch) {
       inner = `<div>${esc(gpsMatch[3] || 'Ubicación compartida')}</div>
         <div class="gps-card" data-gps-x="${gpsMatch[1]}" data-gps-y="${gpsMatch[2]}">
           <span>📍 ${gpsMatch[1]}, ${gpsMatch[2]}</span><span>Marcar ›</span>
         </div>`;
+    } else if (ytId) {
+      inner = `<div>${esc(m.body)}</div>
+        <div class="gps-card" data-open-yt="${esc(ytId)}">
+          <span>▶ Video de YouTube</span><span>Ver ›</span>
+        </div>`;
     }
     return `<div class="bubble ${me ? 'me' : 'them'}">${inner}<div class="bubble-time">${esc(formatRelTime(m.created_at))}</div></div>`;
   }).join('');
   box.querySelectorAll('[data-gps-x]').forEach((el) => {
     el.onclick = () => post('setWaypoint', { x: Number(el.dataset.gpsX), y: Number(el.dataset.gpsY) });
+  });
+  box.querySelectorAll('[data-open-yt]').forEach((el) => {
+    el.onclick = () => {
+      openApp('youtube');
+      playYoutubeVideo(el.dataset.openYt, 'Video compartido');
+    };
   });
   box.scrollTop = box.scrollHeight;
 }
@@ -810,6 +841,100 @@ function formatStopwatch(ms) {
 function renderStopwatch() {
   $('swDisplay').textContent = formatStopwatch(state.stopwatch.elapsedMs);
   $('btnSwToggle').textContent = state.stopwatch.running ? 'Pausar' : 'Iniciar';
+}
+
+// ---- APP: YOUTUBE ----------------------------------------------------------------------------------
+
+const YT_FEATURED = [
+  { videoId: 'QdBZY2fkU-0', title: 'Grand Theft Auto VI — Trailer 1', channel: 'Rockstar Games' },
+  { videoId: 'VQRLujxTm3c', title: 'Grand Theft Auto VI — Trailer 2', channel: 'Rockstar Games' },
+  { videoId: 'jfKfPfyJRdk', title: 'lofi hip hop radio — beats to relax/study to', channel: 'Lofi Girl' },
+  { videoId: '4xDzrJKXOOY', title: 'synthwave radio — beats to chill/game to', channel: 'Lofi Girl' },
+  { videoId: 'MV_3Dpw-BRY', title: 'Kavinsky — Nightcall (Drive OST)', channel: 'Vice Radio' },
+];
+
+function extractYoutubeId(input) {
+  const s = String(input || '').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  const patterns = [
+    /(?:youtube\.com\/watch\?(?:.*&)?v=)([A-Za-z0-9_-]{11})/,
+    /(?:youtu\.be\/)([A-Za-z0-9_-]{11})/,
+    /(?:youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/,
+    /(?:youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/,
+    /(?:youtube\.com\/live\/)([A-Za-z0-9_-]{11})/,
+  ];
+  for (const re of patterns) {
+    const m = s.match(re);
+    if (m) return m[1];
+  }
+  return '';
+}
+
+function playYoutubeVideo(videoId, title) {
+  if (!videoId) {
+    showIslandToast('Enlace no válido', 'Pega una URL o ID de YouTube', 'error');
+    return;
+  }
+  const saved = state.youtubeSaved.find((v) => v.video_id === videoId);
+  const feat = YT_FEATURED.find((v) => v.videoId === videoId);
+  const label = title || (saved && saved.title) || (feat && feat.title) || `Video ${videoId}`;
+  state.youtubePlaying = { videoId, title: label };
+  $('ytIframe').src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0&playsinline=1`;
+  $('ytNowTitle').textContent = label;
+  $('ytPlayerWrap').classList.remove('hidden');
+  $('btnYtStopTop').classList.remove('hidden');
+  renderDynamicIsland();
+}
+
+function stopYoutubeVideo() {
+  state.youtubePlaying = null;
+  $('ytIframe').src = '';
+  $('ytPlayerWrap').classList.add('hidden');
+  $('btnYtStopTop').classList.add('hidden');
+  renderDynamicIsland();
+}
+
+function renderYoutube() {
+  $('ytSavedCount').textContent = String(state.youtubeSaved.length);
+  document.querySelectorAll('[data-yt-tab]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.ytTab === state.youtubeTab);
+  });
+  const list = $('ytList');
+  if (state.youtubeTab === 'explore') {
+    list.innerHTML = YT_FEATURED.map((v) => `
+      <div class="yt-card" data-yt-play="${esc(v.videoId)}" data-yt-title="${esc(v.title)}">
+        <img class="yt-thumb" src="https://i.ytimg.com/vi/${esc(v.videoId)}/mqdefault.jpg" alt="" />
+        <div class="yt-card-info">
+          <div class="yt-card-title">${esc(v.title)}</div>
+          <div class="yt-card-sub">${esc(v.channel)}</div>
+        </div>
+      </div>
+    `).join('');
+  } else {
+    if (!state.youtubeSaved.length) {
+      list.innerHTML = '<div class="empty-state">No tienes videos guardados. Reproduce uno y pulsa ★ Guardar.</div>';
+      return;
+    }
+    list.innerHTML = state.youtubeSaved.map((v) => `
+      <div class="yt-card" data-yt-play="${esc(v.video_id)}" data-yt-title="${esc(v.title)}">
+        <img class="yt-thumb" src="https://i.ytimg.com/vi/${esc(v.video_id)}/mqdefault.jpg" alt="" />
+        <div class="yt-card-info">
+          <div class="yt-card-title">${esc(v.title)}</div>
+          <div class="yt-card-sub">youtube.com/watch?v=${esc(v.video_id)}</div>
+        </div>
+        <button class="yt-del" data-yt-del="${v.id}" title="Eliminar">✕</button>
+      </div>
+    `).join('');
+    list.querySelectorAll('[data-yt-del]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        post('youtubeDelete', { id: Number(btn.dataset.ytDel) });
+      };
+    });
+  }
+  list.querySelectorAll('[data-yt-play]').forEach((card) => {
+    card.onclick = () => playYoutubeVideo(card.dataset.ytPlay, card.dataset.ytTitle);
+  });
 }
 
 // ---- APP: AJUSTES ----------------------------------------------------------------------------------
@@ -1003,6 +1128,40 @@ function bindEvents() {
     renderDynamicIsland();
   };
 
+  // YouTube
+  const playFromInput = () => {
+    const raw = ($('ytUrlInput').value || '').trim();
+    const id = extractYoutubeId(raw);
+    if (!id) {
+      showIslandToast('Enlace no válido', 'Pega una URL o ID de YouTube', 'error');
+      return;
+    }
+    $('ytUrlInput').value = '';
+    playYoutubeVideo(id);
+  };
+  $('btnYtPlayUrl').onclick = playFromInput;
+  $('ytUrlInput').onkeydown = (e) => { if (e.key === 'Enter') playFromInput(); };
+  $('btnYtStop').onclick = stopYoutubeVideo;
+  $('btnYtStopTop').onclick = stopYoutubeVideo;
+  $('btnYtSaveCurrent').onclick = () => {
+    if (!state.youtubePlaying) return;
+    post('youtubeSave', { videoId: state.youtubePlaying.videoId, title: state.youtubePlaying.title });
+  };
+  $('btnYtCopyCurrent').onclick = () => {
+    if (!state.youtubePlaying) return;
+    const url = `https://youtu.be/${state.youtubePlaying.videoId}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    showIslandToast('Enlace copiado', url, 'success');
+  };
+  document.querySelectorAll('[data-yt-tab]').forEach((b) => {
+    b.onclick = () => {
+      state.youtubeTab = b.dataset.ytTab;
+      renderYoutube();
+    };
+  });
+
   // Ajustes
   document.querySelectorAll('#finishSwatches .swatch').forEach((s) => {
     s.onclick = () => saveSettings({ finish: s.dataset.finish });
@@ -1089,6 +1248,7 @@ window.addEventListener('message', (e) => {
         state.calls = m.data.calls || [];
         state.messages = m.data.messages || [];
         state.notes = m.data.notes || [];
+        state.youtubeSaved = m.data.youtube || [];
         applyAccountUI();
         if (state.currentApp === 'phone') renderPhoneApp();
         if (state.currentApp === 'contacts') renderContacts();
@@ -1096,6 +1256,7 @@ window.addEventListener('message', (e) => {
           if (state.activeChatPeer) renderChatMessages(); else renderThreads();
         }
         if (state.currentApp === 'notes') renderNotes();
+        if (state.currentApp === 'youtube') renderYoutube();
         if (state.currentApp === 'settings') renderSettings();
       }
       break;
@@ -1120,6 +1281,11 @@ window.addEventListener('message', (e) => {
     case 'notes':
       state.notes = m.notes || [];
       if (state.currentApp === 'notes') renderNotes();
+      break;
+
+    case 'youtube':
+      state.youtubeSaved = m.videos || [];
+      if (state.currentApp === 'youtube') renderYoutube();
       break;
 
     case 'settings':
@@ -1191,6 +1357,7 @@ window.addEventListener('message', (e) => {
 
     case 'callConnected':
       stopRingLoop();
+      if (state.youtubePlaying) stopYoutubeVideo();
       state.call = {
         callId: m.call.callId,
         mode: 'active',

@@ -148,6 +148,16 @@ local function initDatabase()
         )
     ]])
 
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_youtube (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_number TEXT NOT NULL,
+            video_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        )
+    ]])
+
     dbReady = true
     print('^2[vimp-iphone18pro] Tablas de base de datos listas (oxmysql/SQLite).^7')
 end
@@ -259,6 +269,16 @@ local function fetchNotes(ownerNumber)
     ]], { ownerNumber, Config.MaxNotes or 50 }) or {}
 end
 
+local function fetchYoutube(ownerNumber)
+    return MySQL.query.await([[
+        SELECT id, video_id, title, created_at
+        FROM vimp_phone_youtube
+        WHERE owner_number = ?
+        ORDER BY created_at DESC, id DESC
+        LIMIT 60
+    ]], { ownerNumber }) or {}
+end
+
 local function lookupContactName(ownerNumber, targetNumber)
     local name = MySQL.scalar.await(
         'SELECT contact_name FROM vimp_phone_contacts WHERE owner_number = ? AND contact_number = ? LIMIT 1',
@@ -284,6 +304,7 @@ local function buildSyncPayload(src)
         calls = fetchCallHistory(acc.phone_number),
         messages = fetchMessages(acc.phone_number),
         notes = fetchNotes(acc.phone_number),
+        youtube = fetchYoutube(acc.phone_number),
     }
 end
 
@@ -675,6 +696,51 @@ RegisterNetEvent('vimp-phone:noteDelete', function(noteId)
 
     MySQL.update.await('DELETE FROM vimp_phone_notes WHERE id = ? AND owner_number = ?', { id, acc.phone_number })
     TriggerClientEvent('vimp-phone:notesUpdated', src, fetchNotes(acc.phone_number))
+end)
+
+-- ---- YouTube (videos guardados) --------------------------------------------------------------------
+
+RegisterNetEvent('vimp-phone:youtubeSave', function(data)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc or type(data) ~= 'table' then return end
+
+    local videoId = trim(data.videoId, 16)
+    local title = trim(data.title, 80)
+    if not videoId:match('^[A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-]$') then
+        TriggerClientEvent('vimp-phone:toast', src, 'ID de video de YouTube no válido.', 'error')
+        return
+    end
+    if title == '' then title = 'Video ' .. videoId end
+
+    local existing = MySQL.scalar.await(
+        'SELECT id FROM vimp_phone_youtube WHERE owner_number = ? AND video_id = ? LIMIT 1',
+        { acc.phone_number, videoId }
+    )
+    if existing then
+        MySQL.update.await(
+            'UPDATE vimp_phone_youtube SET title = ?, created_at = ? WHERE id = ? AND owner_number = ?',
+            { title, nowSec(), existing, acc.phone_number }
+        )
+    else
+        MySQL.insert.await([[
+            INSERT INTO vimp_phone_youtube (owner_number, video_id, title, created_at)
+            VALUES (?, ?, ?, ?)
+        ]], { acc.phone_number, videoId, title, nowSec() })
+    end
+
+    TriggerClientEvent('vimp-phone:youtubeUpdated', src, fetchYoutube(acc.phone_number))
+    TriggerClientEvent('vimp-phone:toast', src, 'Guardado en YouTube: ' .. title, 'success')
+end)
+
+RegisterNetEvent('vimp-phone:youtubeDelete', function(itemId)
+    local src = source
+    local acc = ensureAccount(src)
+    local id = tonumber(itemId)
+    if not acc or not id then return end
+
+    MySQL.update.await('DELETE FROM vimp_phone_youtube WHERE id = ? AND owner_number = ?', { id, acc.phone_number })
+    TriggerClientEvent('vimp-phone:youtubeUpdated', src, fetchYoutube(acc.phone_number))
 end)
 
 -- ---- ajustes ---------------------------------------------------------------------------------------

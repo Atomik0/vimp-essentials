@@ -321,6 +321,20 @@ RegisterNUICallback('noteDelete', function(data, cb)
     cb({ ok = true })
 end)
 
+RegisterNUICallback('youtubeSave', function(data, cb)
+    if type(data) == 'table' then
+        TriggerServerEvent('vimp-phone:youtubeSave', data)
+    end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('youtubeDelete', function(data, cb)
+    if type(data) == 'table' and data.id then
+        TriggerServerEvent('vimp-phone:youtubeDelete', data.id)
+    end
+    cb({ ok = true })
+end)
+
 RegisterNUICallback('settingsSave', function(data, cb)
     if type(data) == 'table' then
         TriggerServerEvent('vimp-phone:settingsSave', data)
@@ -348,6 +362,10 @@ end)
 
 RegisterNetEvent('vimp-phone:notesUpdated', function(notes)
     SendNUIMessage({ type = 'notes', notes = notes })
+end)
+
+RegisterNetEvent('vimp-phone:youtubeUpdated', function(videos)
+    SendNUIMessage({ type = 'youtube', videos = videos })
 end)
 
 RegisterNetEvent('vimp-phone:settingsUpdated', function(settings)

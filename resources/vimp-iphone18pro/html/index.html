@@ -115,6 +115,13 @@
               <span>Mundo y Reloj</span>
             </button>
 
+            <button class="app-tile" data-open="youtube">
+              <div class="app-icon ic-youtube">
+                <svg viewBox="0 0 24 24"><path d="M21.8 8.001a2.75 2.75 0 00-1.94-1.946C18.15 5.6 12 5.6 12 5.6s-6.15 0-7.86.455A2.75 2.75 0 002.2 8.001 28.9 28.9 0 001.75 12c0 1.37.15 2.73.45 3.999a2.75 2.75 0 001.94 1.946C5.85 18.4 12 18.4 12 18.4s6.15 0 7.86-.455a2.75 2.75 0 001.94-1.946c.3-1.269.45-2.629.45-3.999 0-1.37-.15-2.73-.45-3.999zM10 14.8V9.2L15 12l-5 2.8z"/></svg>
+              </div>
+              <span>YouTube</span>
+            </button>
+
             <button class="app-tile" data-open="settings">
               <div class="app-icon ic-settings">
                 <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.96 7.96 0 00.06-.94 7.96 7.96 0 00-.06-.94l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.6-.22l-2.39.96a7.28 7.28 0 00-1.63-.94l-.36-2.54a.5.5 0 00-.5-.42h-3.84a.5.5 0 00-.5.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 00-.6.22L2.71 8.84a.5.5 0 00.12.64l2.03 1.58a7.96 7.96 0 00-.06.94c0 .32.02.63.06.94L2.83 14.52a.5.5 0 00-.12.64l1.92 3.32a.5.5 0 00.6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 00.5.42h3.84a.5.5 0 00.5-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96a.5.5 0 00.6-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1115.5 12 3.5 3.5 0 0112 15.5z"/></svg>
@@ -335,6 +342,45 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- APP: YOUTUBE -->
+        <div id="view-youtube" class="view app-view">
+          <div class="app-header row-between">
+            <div class="yt-brand">
+              <span class="yt-logo-badge">▶</span>
+              <h2>YouTube</h2>
+            </div>
+            <button id="btnYtStopTop" class="pill-btn hidden" title="Detener video">■ Detener</button>
+          </div>
+
+          <div class="yt-url-bar">
+            <input id="ytUrlInput" class="ios-input" type="text" placeholder="Pega URL o ID de YouTube..." />
+            <button id="btnYtPlayUrl" class="pill-btn yt-go">Ver</button>
+          </div>
+
+          <div id="ytPlayerWrap" class="yt-player-wrap hidden">
+            <div class="yt-frame-box">
+              <iframe id="ytIframe" src="" title="YouTube" frameborder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                allowfullscreen></iframe>
+            </div>
+            <div class="yt-now-bar">
+              <div class="yt-now-title" id="ytNowTitle">Reproduciendo...</div>
+              <div class="yt-now-actions">
+                <button id="btnYtSaveCurrent" class="pill-btn">★ Guardar</button>
+                <button id="btnYtCopyCurrent" class="pill-btn">Copiar</button>
+                <button id="btnYtStop" class="pill-btn yt-stop">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="yt-tabs">
+            <button class="yt-tab active" data-yt-tab="explore">Explorar</button>
+            <button class="yt-tab" data-yt-tab="saved">Guardados (<span id="ytSavedCount">0</span>)</button>
+          </div>
+
+          <div id="ytList" class="yt-list scroll-area"></div>
         </div>
 
         <!-- APP: AJUSTES -->
