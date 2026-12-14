@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iPhone 18 Pro — VI:MP</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Mini Isla Dinámica flotante cuando el teléfono está cerrado (llamada entrante/activa o SMS) -->
+  <div id="externalIsland" class="ext-island hidden">
+    <div class="ext-island-icon" id="extIslandIcon"></div>
+    <div class="ext-island-body">
+      <div class="ext-island-title" id="extIslandTitle">Llamada entrante</div>
+      <div class="ext-island-sub" id="extIslandSub">555-0000 · Pulsa [M]</div>
+    </div>
+    <div class="ext-island-wave" id="extIslandWave">
+      <span></span><span></span><span></span><span></span>
+    </div>
+  </div>
+
+  <!-- Contenedor principal del iPhone 18 Pro -->
+  <div id="phoneStage" class="phone-stage hidden">
+    <div id="iphone" class="iphone finish-desert dark-mode">
+      <!-- Botones físicos laterales -->
+      <div class="hw-btn hw-action" title="Botón de Acción (Silencio)" id="hwActionBtn"></div>
+      <div class="hw-btn hw-vol-up"></div>
+      <div class="hw-btn hw-vol-down"></div>
+      <div class="hw-btn hw-power" title="Cerrar teléfono" id="hwPowerBtn"></div>
+      <div class="hw-btn hw-camera"></div>
+
+      <!-- Pantalla OLED -->
+      <div id="screen" class="screen wp-titanium-desert">
+        <!-- Barra de estado -->
+        <div class="status-bar">
+          <div class="status-left">
+            <span id="statusTime" class="status-time">12:00</span>
+          </div>
+          <div class="status-right">
+            <span id="statusSilentDot" class="status-silent hidden" title="Modo silencio">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+            </span>
+            <span class="signal-bars"><i></i><i></i><i></i><i></i></span>
+            <span class="status-net">5G</span>
+            <span class="battery"><span class="battery-fill"></span></span>
+          </div>
+        </div>
+
+        <!-- ISLA DINÁMICA (Dynamic Island) -->
+        <div id="dynamicIsland" class="dynamic-island di-idle">
+          <div class="di-camera"></div>
+          <div id="diContent" class="di-content"></div>
+        </div>
+
+        <!-- PANTALLA DE INICIO (HOME) -->
+        <div id="view-home" class="view active">
+          <div class="home-widgets">
+            <div class="widget widget-number" id="widgetMyNumber" title="Copiar mi número">
+              <div class="widget-label">MI IPHONE 18 PRO</div>
+              <div class="widget-big" id="homePhoneNumber">555-0000</div>
+              <div class="widget-sub" id="homeOwnerName">Conectando...</div>
+            </div>
+            <div class="widget widget-world" id="widgetWorld">
+              <div class="widget-label">LOS SANTOS · GPS</div>
+              <div class="widget-world-row">
+                <span class="widget-temp" id="homeClockBig">12:00</span>
+                <span class="widget-badge" id="homeHeading">N 0°</span>
+              </div>
+              <div class="widget-sub" id="homeSpeed">A pie · 0 km/h</div>
+            </div>
+          </div>
+
+          <div class="app-grid">
+            <button class="app-tile" data-open="phone">
+              <div class="app-icon ic-phone">
+                <svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24 11.36 11.36 0 003.58.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11.36 11.36 0 00.57 3.58 1 1 0 01-.25 1.01l-2.2 2.2z"/></svg>
+                <span class="app-badge hidden" id="badge-phone">0</span>
+              </div>
+              <span>Teléfono</span>
+            </button>
+
+            <button class="app-tile" data-open="contacts">
+              <div class="app-icon ic-contacts">
+                <svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2.25c-4.2 0-7.75 2.15-7.75 4.75V20a1 1 0 001 1h13.5a1 1 0 001-1v-1c0-2.6-3.55-4.75-7.75-4.75z"/></svg>
+              </div>
+              <span>Contactos</span>
+            </button>
+
+            <button class="app-tile" data-open="messages">
+              <div class="app-icon ic-messages">
+                <svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 00-2 2v13a2 2 0 002 2h3.5l3.7 3.2a.8.8 0 001.3-.6V19H20a2 2 0 002-2V4a2 2 0 00-2-2z"/></svg>
+                <span class="app-badge hidden" id="badge-messages">0</span>
+              </div>
+              <span>Mensajes</span>
+            </button>
+
+            <button class="app-tile" data-open="notes">
+              <div class="app-icon ic-notes">
+                <svg viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2zm2 5v2h10V8H7zm0 4v2h10v-2H7zm0 4v2h7v-2H7z"/></svg>
+              </div>
+              <span>Notas</span>
+            </button>
+
+            <button class="app-tile" data-open="calculator">
+              <div class="app-icon ic-calc">
+                <svg viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 012 2v16a2 2 0 01-2 2H7a2 2 0 01-2-2V4a2 2 0 012-2zm0 3v4h10V5H7zm1 6v2h2v-2H8zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2zm-6 3v2h2v-2H8zm3 0v2h2v-2h-2zm3 0v5h2v-5h-2zm-6 3v2h5v-2H8z"/></svg>
+              </div>
+              <span>Calculadora</span>
+            </button>
+
+            <button class="app-tile" data-open="weather">
+              <div class="app-icon ic-weather">
+                <svg viewBox="0 0 24 24"><path d="M12 4a1 1 0 011 1v1.5a1 1 0 01-2 0V5a1 1 0 011-1zm6.36 2.64a1 1 0 010 1.41l-1.06 1.06a1 1 0 11-1.41-1.41l1.06-1.06a1 1 0 011.41 0zM12 8a4 4 0 100 8 4 4 0 000-8zm-8 4a1 1 0 011-1h1.5a1 1 0 110 2H5a1 1 0 01-1-1zm13.5 0a1 1 0 011-1H20a1 1 0 110 2h-1.5a1 1 0 01-1-1zM7.05 16.95a1 1 0 011.41 0 1 1 0 010 1.41l-1.06 1.06a1 1 0 11-1.41-1.41l1.06-1.06zm9.9 0l1.06 1.06a1 1 0 11-1.41 1.41l-1.06-1.06a1 1 0 111.41-1.41zM12 17.5a1 1 0 011 1V20a1 1 0 11-2 0v-1.5a1 1 0 011-1z"/></svg>
+              </div>
+              <span>Mundo y Reloj</span>
+            </button>
+
+            <button class="app-tile" data-open="settings">
+              <div class="app-icon ic-settings">
+                <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.96 7.96 0 00.06-.94 7.96 7.96 0 00-.06-.94l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.6-.22l-2.39.96a7.28 7.28 0 00-1.63-.94l-.36-2.54a.5.5 0 00-.5-.42h-3.84a.5.5 0 00-.5.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 00-.6.22L2.71 8.84a.5.5 0 00.12.64l2.03 1.58a7.96 7.96 0 00-.06.94c0 .32.02.63.06.94L2.83 14.52a.5.5 0 00-.12.64l1.92 3.32a.5.5 0 00.6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 00.5.42h3.84a.5.5 0 00.5-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96a.5.5 0 00.6-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1115.5 12 3.5 3.5 0 0112 15.5z"/></svg>
+              </div>
+              <span>Ajustes</span>
+            </button>
+          </div>
+
+          <!-- Dock inferior -->
+          <div class="dock">
+            <button class="dock-btn ic-phone" data-open="phone" title="Teléfono">
+              <svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24 11.36 11.36 0 003.58.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11.36 11.36 0 00.57 3.58 1 1 0 01-.25 1.01l-2.2 2.2z"/></svg>
+            </button>
+            <button class="dock-btn ic-contacts" data-open="contacts" title="Contactos">
+              <svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2.25c-4.2 0-7.75 2.15-7.75 4.75V20a1 1 0 001 1h13.5a1 1 0 001-1v-1c0-2.6-3.55-4.75-7.75-4.75z"/></svg>
+            </button>
+            <button class="dock-btn ic-messages" data-open="messages" title="Mensajes">
+              <svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 00-2 2v13a2 2 0 002 2h3.5l3.7 3.2a.8.8 0 001.3-.6V19H20a2 2 0 002-2V4a2 2 0 00-2-2z"/></svg>
+            </button>
+            <button class="dock-btn ic-settings" data-open="settings" title="Ajustes">
+              <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.96 7.96 0 00.06-.94 7.96 7.96 0 00-.06-.94l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.6-.22l-2.39.96a7.28 7.28 0 00-1.63-.94l-.36-2.54a.5.5 0 00-.5-.42h-3.84a.5.5 0 00-.5.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 00-.6.22L2.71 8.84a.5.5 0 00.12.64l2.03 1.58a7.96 7.96 0 00-.06.94c0 .32.02.63.06.94L2.83 14.52a.5.5 0 00-.12.64l1.92 3.32a.5.5 0 00.6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 00.5.42h3.84a.5.5 0 00.5-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96a.5.5 0 00.6-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1115.5 12 3.5 3.5 0 0112 15.5z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- APP: TELÉFONO -->
+        <div id="view-phone" class="view app-view">
+          <div class="app-header">
+            <h2 id="phoneHeaderTitle">Teclado</h2>
+          </div>
+
+          <!-- Sub-vista: Teclado -->
+          <div id="phone-tab-keypad" class="phone-sub active">
+            <div class="dial-display">
+              <div id="dialNumber" class="dial-number"></div>
+              <button id="dialAddContact" class="dial-add hidden">Añadir a contactos</button>
+            </div>
+            <div class="keypad-grid" id="keypadGrid"></div>
+            <div class="keypad-actions">
+              <div class="kp-spacer"></div>
+              <button id="btnDialCall" class="btn-call-green" title="Llamar">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="#fff"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24 11.36 11.36 0 003.58.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11.36 11.36 0 00.57 3.58 1 1 0 01-.25 1.01l-2.2 2.2z"/></svg>
+              </button>
+              <button id="btnDialBack" class="kp-back" title="Borrar">⌫</button>
+            </div>
+          </div>
+
+          <!-- Sub-vista: Recientes -->
+          <div id="phone-tab-recents" class="phone-sub">
+            <div id="recentsList" class="ios-list scroll-area"></div>
+          </div>
+
+          <!-- Sub-vista: Favoritos -->
+          <div id="phone-tab-favorites" class="phone-sub">
+            <div id="favoritesList" class="ios-list scroll-area"></div>
+          </div>
+
+          <div class="tab-bar">
+            <button class="tab-item" data-phone-tab="favorites">★<span>Favoritos</span></button>
+            <button class="tab-item" data-phone-tab="recents">◷<span>Recientes</span></button>
+            <button class="tab-item active" data-phone-tab="keypad">⊞<span>Teclado</span></button>
+          </div>
+        </div>
+
+        <!-- APP: CONTACTOS -->
+        <div id="view-contacts" class="view app-view">
+          <div class="app-header row-between">
+            <h2>Contactos</h2>
+            <button id="btnNewContact" class="hdr-btn">＋</button>
+          </div>
+
+          <div id="contactsListPane" class="pane active">
+            <div class="search-wrap">
+              <input id="contactSearch" class="ios-input" type="text" placeholder="Buscar contacto o número..." />
+            </div>
+            <div class="my-card" id="myContactCard">
+              <div class="avatar lg" id="myCardAvatar">YO</div>
+              <div class="my-card-info">
+                <div class="my-card-name" id="myCardName">Mi Tarjeta</div>
+                <div class="my-card-sub" id="myCardNumber">555-0000</div>
+              </div>
+              <button class="pill-btn" id="btnCopyMyNumber">Copiar</button>
+            </div>
+            <div id="contactsList" class="ios-list scroll-area"></div>
+          </div>
+
+          <div id="contactDetailPane" class="pane">
+            <div class="sub-nav">
+              <button id="btnContactBack" class="link-btn">‹ Contactos</button>
+              <button id="btnContactEdit" class="link-btn">Editar</button>
+            </div>
+            <div class="contact-hero">
+              <div class="avatar xl" id="cdAvatar">A</div>
+              <h3 id="cdName">Nombre</h3>
+              <p id="cdNumber" class="muted">555-0000</p>
+              <div class="hero-actions">
+                <button id="cdCallBtn" class="hero-action"><span>📞</span>Llamar</button>
+                <button id="cdMsgBtn" class="hero-action"><span>💬</span>Mensaje</button>
+                <button id="cdFavBtn" class="hero-action"><span>★</span>Favorito</button>
+              </div>
+            </div>
+            <div class="ios-card">
+              <div class="card-label">Notas</div>
+              <div id="cdNotes" class="card-value muted">Sin notas</div>
+            </div>
+            <button id="cdDeleteBtn" class="danger-btn">Eliminar contacto</button>
+          </div>
+
+          <div id="contactFormPane" class="pane">
+            <div class="sub-nav">
+              <button id="btnContactFormCancel" class="link-btn">Cancelar</button>
+              <strong id="contactFormTitle">Nuevo contacto</strong>
+              <button id="btnContactFormSave" class="link-btn bold">Guardar</button>
+            </div>
+            <div class="form-stack">
+              <input type="hidden" id="cfId" />
+              <label class="field-lbl">Nombre</label>
+              <input id="cfName" class="ios-input" type="text" maxlength="48" placeholder="Ej. Carlos Méndez" />
+              <label class="field-lbl">Número de teléfono</label>
+              <input id="cfNumber" class="ios-input" type="text" maxlength="16" placeholder="Ej. 555-1234" />
+              <label class="field-lbl">Notas</label>
+              <textarea id="cfNotes" class="ios-input ios-textarea" maxlength="180" placeholder="Opcional..."></textarea>
+              <label class="switch-row">
+                <span>Añadir a Favoritos</span>
+                <input type="checkbox" id="cfFavorite" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- APP: MENSAJES -->
+        <div id="view-messages" class="view app-view">
+          <div id="msgThreadsPane" class="pane active">
+            <div class="app-header row-between">
+              <h2>Mensajes</h2>
+              <button id="btnNewMsg" class="hdr-btn">✎</button>
+            </div>
+            <div id="newMsgBar" class="new-msg-bar hidden">
+              <input id="newMsgNumber" class="ios-input" type="text" placeholder="Número destino (ej. 555-1234)" />
+              <button id="btnOpenNewThread" class="pill-btn primary">Abrir</button>
+            </div>
+            <div id="threadsList" class="ios-list scroll-area"></div>
+          </div>
+
+          <div id="msgChatPane" class="pane">
+            <div class="sub-nav">
+              <button id="btnChatBack" class="link-btn">‹ Mensajes</button>
+              <div class="chat-title-wrap">
+                <strong id="chatPeerName">555-0000</strong>
+                <small id="chatPeerNumber" class="muted"></small>
+              </div>
+              <button id="btnChatCall" class="link-btn">📞</button>
+            </div>
+            <div id="chatMessages" class="chat-messages scroll-area"></div>
+            <div class="chat-composer">
+              <button id="btnSendGps" class="gps-btn" title="Enviar mi ubicación GPS">📍</button>
+              <input id="chatInput" class="ios-input" type="text" maxlength="400" placeholder="iMessage..." />
+              <button id="btnChatSend" class="send-btn">↑</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- APP: NOTAS -->
+        <div id="view-notes" class="view app-view">
+          <div id="notesListPane" class="pane active">
+            <div class="app-header row-between">
+              <h2>Notas</h2>
+              <button id="btnNewNote" class="hdr-btn">＋</button>
+            </div>
+            <div id="notesList" class="ios-list scroll-area"></div>
+          </div>
+          <div id="noteEditorPane" class="pane">
+            <div class="sub-nav">
+              <button id="btnNoteBack" class="link-btn">‹ Notas</button>
+              <div class="row-gap">
+                <button id="btnNoteDelete" class="link-btn danger">Eliminar</button>
+                <button id="btnNoteSave" class="link-btn bold">Guardar</button>
+              </div>
+            </div>
+            <div class="form-stack">
+              <input type="hidden" id="noteId" />
+              <input id="noteTitle" class="ios-input note-title-in" type="text" maxlength="64" placeholder="Título..." />
+              <textarea id="noteContent" class="ios-input note-body-in" maxlength="2000" placeholder="Escribe tu nota..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- APP: CALCULADORA -->
+        <div id="view-calculator" class="view app-view calc-view">
+          <div class="calc-display">
+            <div id="calcExpr" class="calc-expr"></div>
+            <div id="calcVal" class="calc-val">0</div>
+          </div>
+          <div class="calc-grid" id="calcGrid"></div>
+        </div>
+
+        <!-- APP: MUNDO Y RELOJ -->
+        <div id="view-weather" class="view app-view">
+          <div class="app-header">
+            <h2>Mundo y Reloj</h2>
+          </div>
+          <div class="scroll-area weather-content">
+            <div class="weather-hero">
+              <div class="weather-time" id="wTime">12:00</div>
+              <div class="weather-sub" id="wStatus">A pie · 0 km/h</div>
+            </div>
+            <div class="ios-card">
+              <div class="stat-row"><span>Coordenadas GPS</span><strong id="wCoords">0.0, 0.0, 0.0</strong></div>
+              <div class="stat-row"><span>Rumbo</span><strong id="wHeading">0° (N)</strong></div>
+              <div class="stat-row"><span>Salud</span><strong id="wHealth">100%</strong></div>
+            </div>
+            <div class="ios-card">
+              <div class="card-label">CRONÓMETRO (ISLA DINÁMICA)</div>
+              <div class="stopwatch-time" id="swDisplay">00:00.0</div>
+              <div class="sw-actions">
+                <button id="btnSwReset" class="pill-btn">Reiniciar</button>
+                <button id="btnSwToggle" class="pill-btn primary">Iniciar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- APP: AJUSTES -->
+        <div id="view-settings" class="view app-view">
+          <div class="app-header">
+            <h2>Ajustes</h2>
+          </div>
+          <div class="scroll-area settings-content">
+            <div class="ios-card">
+              <div class="stat-row">
+                <span>Mi número</span>
+                <strong id="setMyNumber">555-0000</strong>
+              </div>
+              <div class="stat-row">
+                <span>Modelo</span>
+                <strong>iPhone 18 Pro</strong>
+              </div>
+            </div>
+
+            <div class="section-lbl">ACABADO DE TITANIO</div>
+            <div class="swatch-row" id="finishSwatches">
+              <button class="swatch" data-finish="desert" style="background:linear-gradient(135deg,#d9c2a6,#9e8368)"><span>Desierto</span></button>
+              <button class="swatch" data-finish="natural" style="background:linear-gradient(135deg,#c9c6be,#87847d)"><span>Natural</span></button>
+              <button class="swatch" data-finish="black" style="background:linear-gradient(135deg,#3e3e42,#161618)"><span>Negro</span></button>
+              <button class="swatch" data-finish="blue" style="background:linear-gradient(135deg,#435574,#1d273b)"><span>Azul</span></button>
+            </div>
+
+            <div class="section-lbl">FONDO DE PANTALLA</div>
+            <div class="wp-grid" id="wallpaperGrid">
+              <button class="wp-thumb wp-titanium-desert" data-wp="titanium-desert"></button>
+              <button class="wp-thumb wp-midnight-aurora" data-wp="midnight-aurora"></button>
+              <button class="wp-thumb wp-deep-ocean" data-wp="deep-ocean"></button>
+              <button class="wp-thumb wp-sunset-silk" data-wp="sunset-silk"></button>
+              <button class="wp-thumb wp-emerald-nebula" data-wp="emerald-nebula"></button>
+              <button class="wp-thumb wp-obsidian-gold" data-wp="obsidian-gold"></button>
+            </div>
+
+            <div class="section-lbl">SONIDO Y APARIENCIA</div>
+            <div class="ios-card">
+              <label class="switch-row">
+                <span>Modo silencio</span>
+                <input type="checkbox" id="setSilent" />
+              </label>
+              <label class="switch-row">
+                <span>Modo oscuro</span>
+                <input type="checkbox" id="setDarkMode" checked />
+              </label>
+              <div class="stat-row">
+                <span>Tono de llamada</span>
+                <select id="setRingtone" class="ios-select">
+                  <option value="reflection">Reflection</option>
+                  <option value="radial">Radial</option>
+                  <option value="silk">Silk</option>
+                  <option value="arpeggio">Arpeggio</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- OVERLAY: PANTALLA DE LLAMADA ACTIVA / ENTRANTE / SALIENTE -->
+        <div id="callOverlay" class="call-overlay hidden">
+          <div class="call-top">
+            <div class="call-avatar" id="callAvatar">?</div>
+            <div class="call-name" id="callName">Desconocido</div>
+            <div class="call-sub" id="callStatusText">Llamando...</div>
+          </div>
+
+          <div id="callControlsActive" class="call-controls hidden">
+            <div class="call-grid">
+              <button id="btnCallMute" class="call-action">
+                <div class="call-circle">🎙️</div>
+                <span>Silenciar</span>
+              </button>
+              <button id="btnCallSpeaker" class="call-action">
+                <div class="call-circle">🔊</div>
+                <span>Altavoz</span>
+              </button>
+              <button id="btnCallMinimize" class="call-action">
+                <div class="call-circle">📱</div>
+                <span>Inicio</span>
+              </button>
+            </div>
+            <button id="btnCallHangup" class="call-end-btn">✕</button>
+          </div>
+
+          <div id="callControlsIncoming" class="call-incoming-btns hidden">
+            <button id="btnCallDecline" class="call-round red">✕<span>Rechazar</span></button>
+            <button id="btnCallAccept" class="call-round green">📞<span>Contestar</span></button>
+          </div>
+        </div>
+
+        <!-- Barra Home (volver a inicio) -->
+        <div class="home-indicator-wrap" id="homeBar" title="Volver a Inicio">
+          <div class="home-indicator"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "vimp-iphone18pro",
+  "title": "iPhone 18 Pro",
+  "version": "1.0.0",
+  "kind": "server",
+  "summary": "iPhone 18 Pro con Isla Dinámica, números persistentes en BD, contactos, llamadas con voz, mensajes SMS, notas, calculadora, clima y ajustes.",
+  "authors": ["Atomik0"],
+  "license": "MIT",
+  "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-iphone18pro",
+  "minVimp": "0.2.9",
+  "dependencies": ["oxmysql"],
+  "convars": [
+    { "name": "vimp_phone_key", "default": "M", "description": "Tecla por defecto para abrir/cerrar el iPhone 18 Pro" },
+    { "name": "vimp_phone_prefix", "default": "555", "description": "Prefijo de 3 dígitos para los números de teléfono generados" },
+    { "name": "vimp_phone_ring_timeout", "default": "30", "description": "Segundos máximos que suena una llamada antes de marcarse como perdida" }
+  ],
+  "tags": ["phone", "iphone", "nui", "voice", "roleplay"]
+}

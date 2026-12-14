@@ -1,0 +1,743 @@
+-- vimp-iphone18pro (server)
+-- Persistencia en SQLite mediante @oxmysql/lib/MySQL.lua (vimp.db)
+-- Gestión de números de teléfono únicos, contactos, llamadas con voz, mensajes SMS, notas y ajustes.
+
+local PREFIX = (GetConvar('vimp_phone_prefix', Config.PhonePrefix or '555'):gsub('%D', ''))
+if #PREFIX < 2 or #PREFIX > 5 then PREFIX = '555' end
+local RING_TIMEOUT = math.max(10, math.min(90, GetConvarInt('vimp_phone_ring_timeout', Config.RingTimeoutSeconds or 30)))
+
+local dbReady = false
+local accountsBySrc = {}   -- [src] = { identifier, phone_number, owner_name, wallpaper, finish, ringtone, silent, dark_mode }
+local srcByNumber = {}     -- [phone_number] = src
+
+local nextCallId = 1
+local activeCalls = {}     -- [callId] = { id, channel, callerSrc, callerNumber, calleeSrc, calleeNumber, state, createdAt, answeredAt }
+local playerCall = {}      -- [src] = callId
+
+-- ---- utilidades ------------------------------------------------------------------------------------
+
+local function nowSec()
+    return os.time()
+end
+
+local function trim(s, maxLen)
+    s = tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', '')
+    if maxLen and #s > maxLen then
+        s = s:sub(1, maxLen)
+    end
+    return s
+end
+
+local function normalizeNumber(raw)
+    local digits = tostring(raw or ''):gsub('%D', '')
+    if #digits == 7 then
+        return digits:sub(1, 3) .. '-' .. digits:sub(4, 7)
+    end
+    if #digits >= 4 and #digits <= 12 then
+        if #digits > #PREFIX and digits:sub(1, #PREFIX) == PREFIX then
+            return PREFIX .. '-' .. digits:sub(#PREFIX + 1)
+        end
+        return digits
+    end
+    return ''
+end
+
+local function getPlayerStableId(src)
+    if type(GetPlayerIdentifiers) == 'function' then
+        local ids = GetPlayerIdentifiers(src)
+        if type(ids) == 'table' then
+            for _, pref in ipairs({ 'license:', 'license2:', 'discord:', 'steam:', 'fivem:', 'ip:' }) do
+                for _, id in ipairs(ids) do
+                    if type(id) == 'string' and id:sub(1, #pref) == pref then
+                        return id
+                    end
+                end
+            end
+            if ids[1] then return tostring(ids[1]) end
+        end
+    end
+    if type(GetPlayerIdentifierByType) == 'function' then
+        for _, kind in ipairs({ 'license', 'discord', 'steam', 'ip' }) do
+            local ok, id = pcall(GetPlayerIdentifierByType, src, kind)
+            if ok and id and id ~= '' then return tostring(id) end
+        end
+    end
+    local name = GetPlayerName(src) or ('player_' .. tostring(src))
+    return 'name:' .. name:lower():gsub('%s+', '_')
+end
+
+local function generateUniquePhoneNumber()
+    for _ = 1, 80 do
+        local num = ('%s-%04d'):format(PREFIX, math.random(1000, 9999))
+        local exists = MySQL.scalar.await('SELECT 1 FROM vimp_phone_accounts WHERE phone_number = ? LIMIT 1', { num })
+        if not exists then
+            return num
+        end
+    end
+    -- Fallback con 5 dígitos si el rango de 4 dígitos estuviera saturado
+    for _ = 1, 50 do
+        local num = ('%s-%05d'):format(PREFIX, math.random(10000, 99999))
+        local exists = MySQL.scalar.await('SELECT 1 FROM vimp_phone_accounts WHERE phone_number = ? LIMIT 1', { num })
+        if not exists then
+            return num
+        end
+    end
+    return ('%s-%04d'):format(PREFIX, (nowSec() % 8999) + 1000)
+end
+
+-- ---- base de datos ---------------------------------------------------------------------------------
+
+local function initDatabase()
+    if dbReady then return end
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_accounts (
+            identifier TEXT PRIMARY KEY,
+            phone_number TEXT UNIQUE NOT NULL,
+            owner_name TEXT NOT NULL,
+            wallpaper TEXT NOT NULL DEFAULT 'titanium-desert',
+            finish TEXT NOT NULL DEFAULT 'desert',
+            ringtone TEXT NOT NULL DEFAULT 'reflection',
+            silent INTEGER NOT NULL DEFAULT 0,
+            dark_mode INTEGER NOT NULL DEFAULT 1,
+            created_at INTEGER NOT NULL
+        )
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_contacts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_number TEXT NOT NULL,
+            contact_name TEXT NOT NULL,
+            contact_number TEXT NOT NULL,
+            favorite INTEGER NOT NULL DEFAULT 0,
+            notes TEXT NOT NULL DEFAULT '',
+            avatar_color TEXT NOT NULL DEFAULT '#0A84FF',
+            created_at INTEGER NOT NULL
+        )
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_calls (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            caller_number TEXT NOT NULL,
+            callee_number TEXT NOT NULL,
+            status TEXT NOT NULL,
+            duration INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        )
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sender_number TEXT NOT NULL,
+            receiver_number TEXT NOT NULL,
+            body TEXT NOT NULL,
+            is_read INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        )
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_notes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_number TEXT NOT NULL,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        )
+    ]])
+
+    dbReady = true
+    print('^2[vimp-iphone18pro] Tablas de base de datos listas (oxmysql/SQLite).^7')
+end
+
+MySQL.ready(function()
+    math.randomseed(os.time() + math.floor(os.clock() * 1000))
+    initDatabase()
+end)
+
+-- ---- cuentas y carga de datos ----------------------------------------------------------------------
+
+local function ensureAccount(src)
+    if not dbReady then initDatabase() end
+    src = tonumber(src)
+    if not src then return nil end
+
+    local cached = accountsBySrc[src]
+    if cached then
+        srcByNumber[cached.phone_number] = src
+        return cached
+    end
+
+    local identifier = getPlayerStableId(src)
+    local playerName = trim(GetPlayerName(src) or ('Jugador ' .. tostring(src)), 48)
+
+    local row = MySQL.single.await(
+        'SELECT identifier, phone_number, owner_name, wallpaper, finish, ringtone, silent, dark_mode, created_at FROM vimp_phone_accounts WHERE identifier = ?',
+        { identifier }
+    )
+
+    if not row then
+        local newNumber = generateUniquePhoneNumber()
+        local ts = nowSec()
+        MySQL.insert.await([[
+            INSERT INTO vimp_phone_accounts (identifier, phone_number, owner_name, wallpaper, finish, ringtone, silent, dark_mode, created_at)
+            VALUES (?, ?, ?, 'titanium-desert', 'desert', 'reflection', 0, 1, ?)
+        ]], { identifier, newNumber, playerName, ts })
+
+        row = {
+            identifier = identifier,
+            phone_number = newNumber,
+            owner_name = playerName,
+            wallpaper = 'titanium-desert',
+            finish = 'desert',
+            ringtone = 'reflection',
+            silent = 0,
+            dark_mode = 1,
+            created_at = ts,
+        }
+        print(('^3[vimp-iphone18pro] Nuevo número asignado a %s (%s): %s^7'):format(playerName, identifier, newNumber))
+    elseif row.owner_name ~= playerName and playerName ~= '' then
+        row.owner_name = playerName
+        MySQL.update.await('UPDATE vimp_phone_accounts SET owner_name = ? WHERE identifier = ?', { playerName, identifier })
+    end
+
+    row.silent = tonumber(row.silent) == 1
+    row.dark_mode = tonumber(row.dark_mode) ~= 0
+
+    accountsBySrc[src] = row
+    srcByNumber[row.phone_number] = src
+    return row
+end
+
+local function fetchContacts(ownerNumber)
+    local rows = MySQL.query.await([[
+        SELECT id, contact_name AS name, contact_number AS number, favorite, notes, avatar_color AS color
+        FROM vimp_phone_contacts
+        WHERE owner_number = ?
+        ORDER BY favorite DESC, contact_name ASC
+        LIMIT ?
+    ]], { ownerNumber, Config.MaxContacts or 200 }) or {}
+    for _, r in ipairs(rows) do
+        r.favorite = tonumber(r.favorite) == 1
+    end
+    return rows
+end
+
+local function fetchCallHistory(ownerNumber)
+    return MySQL.query.await([[
+        SELECT id, caller_number, callee_number, status, duration, created_at
+        FROM vimp_phone_calls
+        WHERE caller_number = ? OR callee_number = ?
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+    ]], { ownerNumber, ownerNumber, Config.MaxCallHistory or 60 }) or {}
+end
+
+local function fetchMessages(ownerNumber)
+    local rows = MySQL.query.await([[
+        SELECT id, sender_number, receiver_number, body, is_read, created_at
+        FROM vimp_phone_messages
+        WHERE sender_number = ? OR receiver_number = ?
+        ORDER BY created_at ASC, id ASC
+        LIMIT ?
+    ]], { ownerNumber, ownerNumber, Config.MaxMessages or 200 }) or {}
+    for _, r in ipairs(rows) do
+        r.is_read = tonumber(r.is_read) == 1
+    end
+    return rows
+end
+
+local function fetchNotes(ownerNumber)
+    return MySQL.query.await([[
+        SELECT id, title, content, updated_at
+        FROM vimp_phone_notes
+        WHERE owner_number = ?
+        ORDER BY updated_at DESC, id DESC
+        LIMIT ?
+    ]], { ownerNumber, Config.MaxNotes or 50 }) or {}
+end
+
+local function lookupContactName(ownerNumber, targetNumber)
+    local name = MySQL.scalar.await(
+        'SELECT contact_name FROM vimp_phone_contacts WHERE owner_number = ? AND contact_number = ? LIMIT 1',
+        { ownerNumber, targetNumber }
+    )
+    return name
+end
+
+local function buildSyncPayload(src)
+    local acc = ensureAccount(src)
+    if not acc then return nil end
+    return {
+        account = {
+            number = acc.phone_number,
+            ownerName = acc.owner_name,
+            wallpaper = acc.wallpaper,
+            finish = acc.finish,
+            ringtone = acc.ringtone,
+            silent = acc.silent,
+            darkMode = acc.dark_mode,
+        },
+        contacts = fetchContacts(acc.phone_number),
+        calls = fetchCallHistory(acc.phone_number),
+        messages = fetchMessages(acc.phone_number),
+        notes = fetchNotes(acc.phone_number),
+    }
+end
+
+-- ---- llamadas telefónicas --------------------------------------------------------------------------
+
+local function recordCall(call, status, duration)
+    MySQL.insert.await([[
+        INSERT INTO vimp_phone_calls (caller_number, callee_number, status, duration, created_at)
+        VALUES (?, ?, ?, ?, ?)
+    ]], { call.callerNumber, call.calleeNumber, status, duration or 0, call.createdAt })
+end
+
+local function pushCallHistory(src)
+    local acc = accountsBySrc[src]
+    if not acc then return end
+    TriggerClientEvent('vimp-phone:callsUpdated', src, fetchCallHistory(acc.phone_number))
+end
+
+local function endCall(callId, status, reason)
+    local call = activeCalls[callId]
+    if not call then return end
+    activeCalls[callId] = nil
+
+    if playerCall[call.callerSrc] == callId then playerCall[call.callerSrc] = nil end
+    if playerCall[call.calleeSrc] == callId then playerCall[call.calleeSrc] = nil end
+
+    local duration = 0
+    if call.answeredAt then
+        duration = math.max(1, nowSec() - call.answeredAt)
+    end
+    recordCall(call, status, duration)
+
+    if call.callerSrc and GetPlayerName(call.callerSrc) then
+        TriggerClientEvent('vimp-phone:callEnded', call.callerSrc, {
+            callId = callId,
+            status = status,
+            duration = duration,
+            reason = reason or status,
+        })
+        pushCallHistory(call.callerSrc)
+    end
+
+    if call.calleeSrc and GetPlayerName(call.calleeSrc) then
+        TriggerClientEvent('vimp-phone:callEnded', call.calleeSrc, {
+            callId = callId,
+            status = status,
+            duration = duration,
+            reason = reason or status,
+        })
+        pushCallHistory(call.calleeSrc)
+    end
+end
+
+local function findOnlineSourceByNumber(targetNumber, excludeSrc)
+    local targetSrc = srcByNumber[targetNumber]
+    if targetSrc and GetPlayerName(targetSrc) then
+        return targetSrc
+    end
+    for _, pid in ipairs(GetPlayers()) do
+        local p = tonumber(pid)
+        if p and p ~= excludeSrc then
+            local pAcc = ensureAccount(p)
+            if pAcc and pAcc.phone_number == targetNumber then
+                return p
+            end
+        end
+    end
+    return nil
+end
+
+-- ---- eventos de red --------------------------------------------------------------------------------
+
+RegisterNetEvent('vimp-phone:requestSync', function()
+    local src = source
+    local payload = buildSyncPayload(src)
+    if payload then
+        TriggerClientEvent('vimp-phone:syncData', src, payload)
+    end
+end)
+
+-- Iniciar llamada
+RegisterNetEvent('vimp-phone:callStart', function(rawNumber)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc then return end
+
+    if playerCall[src] then
+        TriggerClientEvent('vimp-phone:toast', src, 'Ya estás en una llamada activa.', 'error')
+        return
+    end
+
+    local targetNumber = normalizeNumber(rawNumber)
+    if targetNumber == '' then
+        TriggerClientEvent('vimp-phone:toast', src, 'Número de teléfono no válido.', 'error')
+        return
+    end
+
+    if targetNumber == acc.phone_number then
+        TriggerClientEvent('vimp-phone:toast', src, 'No puedes llamarte a ti mismo.', 'error')
+        return
+    end
+
+    local targetSrc = findOnlineSourceByNumber(targetNumber, src)
+
+    if not targetSrc or not GetPlayerName(targetSrc) then
+        -- Registrar intento fallido para el historial
+        MySQL.insert.await([[
+            INSERT INTO vimp_phone_calls (caller_number, callee_number, status, duration, created_at)
+            VALUES (?, ?, 'missed', 0, ?)
+        ]], { acc.phone_number, targetNumber, nowSec() })
+        pushCallHistory(src)
+        TriggerClientEvent('vimp-phone:toast', src, 'El número ' .. targetNumber .. ' está apagado o fuera de cobertura.', 'error')
+        return
+    end
+
+    if playerCall[targetSrc] then
+        TriggerClientEvent('vimp-phone:toast', src, 'La línea está ocupada en este momento.', 'error')
+        return
+    end
+
+    local callId = nextCallId
+    nextCallId = nextCallId + 1
+    local channel = (Config.VoiceChannelBase or 10000) + (callId % 50000)
+
+    local call = {
+        id = callId,
+        channel = channel,
+        callerSrc = src,
+        callerNumber = acc.phone_number,
+        calleeSrc = targetSrc,
+        calleeNumber = targetNumber,
+        state = 'ringing',
+        createdAt = nowSec(),
+        answeredAt = nil,
+    }
+
+    activeCalls[callId] = call
+    playerCall[src] = callId
+    playerCall[targetSrc] = callId
+
+    local calleeNameForCaller = lookupContactName(acc.phone_number, targetNumber) or targetNumber
+    local callerNameForCallee = lookupContactName(targetNumber, acc.phone_number) or acc.phone_number
+
+    TriggerClientEvent('vimp-phone:callOutgoing', src, {
+        callId = callId,
+        number = targetNumber,
+        name = calleeNameForCaller,
+    })
+
+    TriggerClientEvent('vimp-phone:callIncoming', targetSrc, {
+        callId = callId,
+        number = acc.phone_number,
+        name = callerNameForCallee,
+    })
+
+    -- Timeout automático si nadie contesta
+    SetTimeout(RING_TIMEOUT * 1000, function()
+        local current = activeCalls[callId]
+        if current and current.state == 'ringing' then
+            endCall(callId, 'missed', 'Sin respuesta')
+        end
+    end)
+end)
+
+-- Aceptar llamada entrante
+RegisterNetEvent('vimp-phone:callAccept', function(callId)
+    local src = source
+    local id = tonumber(callId) or playerCall[src]
+    local call = id and activeCalls[id]
+    if not call or call.state ~= 'ringing' or call.calleeSrc ~= src then return end
+
+    call.state = 'active'
+    call.answeredAt = nowSec()
+
+    local calleeNameForCaller = lookupContactName(call.callerNumber, call.calleeNumber) or call.calleeNumber
+    local callerNameForCallee = lookupContactName(call.calleeNumber, call.callerNumber) or call.callerNumber
+
+    TriggerClientEvent('vimp-phone:callConnected', call.callerSrc, {
+        callId = call.id,
+        channel = call.channel,
+        peerServerId = call.calleeSrc,
+        number = call.calleeNumber,
+        name = calleeNameForCaller,
+    })
+
+    TriggerClientEvent('vimp-phone:callConnected', call.calleeSrc, {
+        callId = call.id,
+        channel = call.channel,
+        peerServerId = call.callerSrc,
+        number = call.callerNumber,
+        name = callerNameForCallee,
+    })
+end)
+
+-- Rechazar llamada entrante
+RegisterNetEvent('vimp-phone:callDecline', function(callId)
+    local src = source
+    local id = tonumber(callId) or playerCall[src]
+    local call = id and activeCalls[id]
+    if not call or call.state ~= 'ringing' then return end
+    if call.calleeSrc ~= src and call.callerSrc ~= src then return end
+
+    local status = (call.calleeSrc == src) and 'declined' or 'cancelled'
+    local reason = (call.calleeSrc == src) and 'Llamada rechazada' or 'Llamada cancelada'
+    endCall(call.id, status, reason)
+end)
+
+-- Colgar llamada activa o saliente
+RegisterNetEvent('vimp-phone:callHangup', function(callId)
+    local src = source
+    local id = tonumber(callId) or playerCall[src]
+    local call = id and activeCalls[id]
+    if not call then return end
+    if call.callerSrc ~= src and call.calleeSrc ~= src then return end
+
+    local status = (call.state == 'active') and 'answered' or 'cancelled'
+    local reason = (call.state == 'active') and 'Llamada finalizada' or 'Llamada cancelada'
+    endCall(call.id, status, reason)
+end)
+
+-- ---- contactos -------------------------------------------------------------------------------------
+
+local AVATAR_COLORS = { '#0A84FF', '#30D158', '#FF9F0A', '#FF375F', '#BF5AF2', '#64D2FF', '#FF6961', '#5E5CE6' }
+
+RegisterNetEvent('vimp-phone:contactSave', function(data)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc or type(data) ~= 'table' then return end
+
+    local name = trim(data.name, 48)
+    local number = normalizeNumber(data.number)
+    local notes = trim(data.notes, 180)
+    local favorite = data.favorite and 1 or 0
+    local color = trim(data.color, 16)
+    if not color:match('^#%x%x%x%x%x%x$') then
+        color = AVATAR_COLORS[math.random(1, #AVATAR_COLORS)]
+    end
+
+    if name == '' or number == '' then
+        TriggerClientEvent('vimp-phone:toast', src, 'Introduce un nombre y un número válidos.', 'error')
+        return
+    end
+
+    local editId = tonumber(data.id)
+    if editId and editId > 0 then
+        MySQL.update.await([[
+            UPDATE vimp_phone_contacts
+            SET contact_name = ?, contact_number = ?, favorite = ?, notes = ?, avatar_color = ?
+            WHERE id = ? AND owner_number = ?
+        ]], { name, number, favorite, notes, color, editId, acc.phone_number })
+    else
+        local existing = MySQL.scalar.await(
+            'SELECT id FROM vimp_phone_contacts WHERE owner_number = ? AND contact_number = ? LIMIT 1',
+            { acc.phone_number, number }
+        )
+        if existing then
+            MySQL.update.await([[
+                UPDATE vimp_phone_contacts
+                SET contact_name = ?, favorite = ?, notes = ?, avatar_color = ?
+                WHERE id = ? AND owner_number = ?
+            ]], { name, favorite, notes, color, existing, acc.phone_number })
+        else
+            MySQL.insert.await([[
+                INSERT INTO vimp_phone_contacts (owner_number, contact_name, contact_number, favorite, notes, avatar_color, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ]], { acc.phone_number, name, number, favorite, notes, color, nowSec() })
+        end
+    end
+
+    TriggerClientEvent('vimp-phone:contactsUpdated', src, fetchContacts(acc.phone_number))
+    TriggerClientEvent('vimp-phone:toast', src, 'Contacto guardado: ' .. name, 'success')
+end)
+
+RegisterNetEvent('vimp-phone:contactDelete', function(contactId)
+    local src = source
+    local acc = ensureAccount(src)
+    local id = tonumber(contactId)
+    if not acc or not id then return end
+
+    MySQL.update.await('DELETE FROM vimp_phone_contacts WHERE id = ? AND owner_number = ?', { id, acc.phone_number })
+    TriggerClientEvent('vimp-phone:contactsUpdated', src, fetchContacts(acc.phone_number))
+    TriggerClientEvent('vimp-phone:toast', src, 'Contacto eliminado.', 'info')
+end)
+
+RegisterNetEvent('vimp-phone:contactToggleFavorite', function(contactId)
+    local src = source
+    local acc = ensureAccount(src)
+    local id = tonumber(contactId)
+    if not acc or not id then return end
+
+    MySQL.update.await([[
+        UPDATE vimp_phone_contacts
+        SET favorite = CASE WHEN favorite = 1 THEN 0 ELSE 1 END
+        WHERE id = ? AND owner_number = ?
+    ]], { id, acc.phone_number })
+    TriggerClientEvent('vimp-phone:contactsUpdated', src, fetchContacts(acc.phone_number))
+end)
+
+-- ---- mensajes SMS ----------------------------------------------------------------------------------
+
+RegisterNetEvent('vimp-phone:messageSend', function(data)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc or type(data) ~= 'table' then return end
+
+    local toNumber = normalizeNumber(data.to)
+    local body = trim(data.body, 400)
+    if toNumber == '' or body == '' then
+        TriggerClientEvent('vimp-phone:toast', src, 'Número o mensaje inválido.', 'error')
+        return
+    end
+    if toNumber == acc.phone_number then
+        TriggerClientEvent('vimp-phone:toast', src, 'No puedes enviarte mensajes a ti mismo.', 'error')
+        return
+    end
+
+    local ts = nowSec()
+    local msgId = MySQL.insert.await([[
+        INSERT INTO vimp_phone_messages (sender_number, receiver_number, body, is_read, created_at)
+        VALUES (?, ?, ?, 0, ?)
+    ]], { acc.phone_number, toNumber, body, ts })
+
+    local msg = {
+        id = msgId,
+        sender_number = acc.phone_number,
+        receiver_number = toNumber,
+        body = body,
+        is_read = false,
+        created_at = ts,
+    }
+
+    TriggerClientEvent('vimp-phone:messageReceived', src, msg, false)
+
+    local targetSrc = findOnlineSourceByNumber(toNumber, src)
+    if targetSrc and GetPlayerName(targetSrc) then
+        local senderName = lookupContactName(toNumber, acc.phone_number) or acc.phone_number
+        TriggerClientEvent('vimp-phone:messageReceived', targetSrc, msg, true, senderName)
+    end
+end)
+
+RegisterNetEvent('vimp-phone:messagesMarkRead', function(peerNumber)
+    local src = source
+    local acc = ensureAccount(src)
+    local peer = normalizeNumber(peerNumber)
+    if not acc or peer == '' then return end
+
+    MySQL.update.await([[
+        UPDATE vimp_phone_messages
+        SET is_read = 1
+        WHERE sender_number = ? AND receiver_number = ? AND is_read = 0
+    ]], { peer, acc.phone_number })
+end)
+
+-- ---- notas -----------------------------------------------------------------------------------------
+
+RegisterNetEvent('vimp-phone:noteSave', function(data)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc or type(data) ~= 'table' then return end
+
+    local title = trim(data.title, 64)
+    local content = trim(data.content, 2000)
+    if title == '' and content == '' then return end
+    if title == '' then title = 'Nota sin título' end
+
+    local editId = tonumber(data.id)
+    local ts = nowSec()
+    if editId and editId > 0 then
+        MySQL.update.await([[
+            UPDATE vimp_phone_notes SET title = ?, content = ?, updated_at = ?
+            WHERE id = ? AND owner_number = ?
+        ]], { title, content, ts, editId, acc.phone_number })
+    else
+        MySQL.insert.await([[
+            INSERT INTO vimp_phone_notes (owner_number, title, content, updated_at)
+            VALUES (?, ?, ?, ?)
+        ]], { acc.phone_number, title, content, ts })
+    end
+
+    TriggerClientEvent('vimp-phone:notesUpdated', src, fetchNotes(acc.phone_number))
+    TriggerClientEvent('vimp-phone:toast', src, 'Nota guardada.', 'success')
+end)
+
+RegisterNetEvent('vimp-phone:noteDelete', function(noteId)
+    local src = source
+    local acc = ensureAccount(src)
+    local id = tonumber(noteId)
+    if not acc or not id then return end
+
+    MySQL.update.await('DELETE FROM vimp_phone_notes WHERE id = ? AND owner_number = ?', { id, acc.phone_number })
+    TriggerClientEvent('vimp-phone:notesUpdated', src, fetchNotes(acc.phone_number))
+end)
+
+-- ---- ajustes ---------------------------------------------------------------------------------------
+
+local VALID_WALLPAPERS = {
+    ['titanium-desert'] = true, ['midnight-aurora'] = true, ['deep-ocean'] = true,
+    ['sunset-silk'] = true, ['emerald-nebula'] = true, ['obsidian-gold'] = true,
+}
+local VALID_FINISHES = { desert = true, natural = true, black = true, blue = true }
+local VALID_RINGTONES = { reflection = true, radial = true, silk = true, arpeggio = true }
+
+RegisterNetEvent('vimp-phone:settingsSave', function(data)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc or type(data) ~= 'table' then return end
+
+    if data.wallpaper and VALID_WALLPAPERS[data.wallpaper] then acc.wallpaper = data.wallpaper end
+    if data.finish and VALID_FINISHES[data.finish] then acc.finish = data.finish end
+    if data.ringtone and VALID_RINGTONES[data.ringtone] then acc.ringtone = data.ringtone end
+    if data.silent ~= nil then acc.silent = data.silent and true or false end
+    if data.darkMode ~= nil then acc.dark_mode = data.darkMode and true or false end
+
+    MySQL.update.await([[
+        UPDATE vimp_phone_accounts
+        SET wallpaper = ?, finish = ?, ringtone = ?, silent = ?, dark_mode = ?
+        WHERE identifier = ?
+    ]], { acc.wallpaper, acc.finish, acc.ringtone, acc.silent and 1 or 0, acc.dark_mode and 1 or 0, acc.identifier })
+
+    TriggerClientEvent('vimp-phone:settingsUpdated', src, {
+        wallpaper = acc.wallpaper,
+        finish = acc.finish,
+        ringtone = acc.ringtone,
+        silent = acc.silent,
+        darkMode = acc.dark_mode,
+    })
+end)
+
+-- ---- ciclo de vida del jugador ---------------------------------------------------------------------
+
+AddEventHandler('playerDropped', function()
+    local src = source
+    local callId = playerCall[src]
+    if callId then
+        local call = activeCalls[callId]
+        local status = (call and call.state == 'active') and 'answered' or 'missed'
+        endCall(callId, status, 'El otro jugador se desconectó')
+    end
+    local acc = accountsBySrc[src]
+    if acc and srcByNumber[acc.phone_number] == src then
+        srcByNumber[acc.phone_number] = nil
+    end
+    accountsBySrc[src] = nil
+end)
+
+-- ---- exports para otros recursos -------------------------------------------------------------------
+
+exports('GetPlayerPhoneNumber', function(src)
+    local acc = ensureAccount(src)
+    return acc and acc.phone_number or nil
+end)
+
+exports('GetSourceByPhoneNumber', function(number)
+    local norm = normalizeNumber(number)
+    if norm == '' then return nil end
+    return findOnlineSourceByNumber(norm)
+end)
