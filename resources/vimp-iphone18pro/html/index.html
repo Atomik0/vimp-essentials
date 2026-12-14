@@ -122,6 +122,48 @@
               <span>YouTube</span>
             </button>
 
+            <button class="app-tile" data-open="ads">
+              <div class="app-icon ic-ads">
+                <svg viewBox="0 0 24 24"><path d="M18 8a4 4 0 010 8v-8zM3 10v4a1 1 0 001 1h2l4 4V5L6 9H4a1 1 0 00-1 1zm11-4.5v13l4-2.5v-8l-4-2.5z"/></svg>
+              </div>
+              <span>Anuncios</span>
+            </button>
+
+            <button class="app-tile" data-open="services">
+              <div class="app-icon ic-services">
+                <svg viewBox="0 0 24 24"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z"/></svg>
+              </div>
+              <span>Servicios</span>
+            </button>
+
+            <button class="app-tile" data-open="maps">
+              <div class="app-icon ic-maps">
+                <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg>
+              </div>
+              <span>Mapas</span>
+            </button>
+
+            <button class="app-tile" data-open="radio">
+              <div class="app-icon ic-radio">
+                <svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/></svg>
+              </div>
+              <span>Radio FM</span>
+            </button>
+
+            <button class="app-tile" data-open="alarms">
+              <div class="app-icon ic-alarms">
+                <svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 100 14 7 7 0 000-14zm1 7.41l2.7 1.6-.75 1.23L11.5 13V8h1.5v4.41zM5.6 3.1L3.1 5.2l1.28 1.54 2.5-2.1L5.6 3.1zm12.8 0l-1.28 1.54 2.5 2.1L20.9 5.2l-2.5-2.1z"/></svg>
+              </div>
+              <span>Alarmas</span>
+            </button>
+
+            <button class="app-tile" data-open="wallet">
+              <div class="app-icon ic-wallet">
+                <svg viewBox="0 0 24 24"><path d="M20 6H4a2 2 0 00-2 2v8a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2zm0 4H4V8h16v2zm-4 5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg>
+              </div>
+              <span>Cartera</span>
+            </button>
+
             <button class="app-tile" data-open="settings">
               <div class="app-icon ic-settings">
                 <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.96 7.96 0 00.06-.94 7.96 7.96 0 00-.06-.94l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.6-.22l-2.39.96a7.28 7.28 0 00-1.63-.94l-.36-2.54a.5.5 0 00-.5-.42h-3.84a.5.5 0 00-.5.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 00-.6.22L2.71 8.84a.5.5 0 00.12.64l2.03 1.58a7.96 7.96 0 00-.06.94c0 .32.02.63.06.94L2.83 14.52a.5.5 0 00-.12.64l1.92 3.32a.5.5 0 00.6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 00.5.42h3.84a.5.5 0 00.5-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96a.5.5 0 00.6-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1115.5 12 3.5 3.5 0 0112 15.5z"/></svg>
@@ -381,6 +423,205 @@
           </div>
 
           <div id="ytList" class="yt-list scroll-area"></div>
+        </div>
+
+        <!-- APP: ANUNCIOS / MERCADO -->
+        <div id="view-ads" class="view app-view">
+          <div id="adsListPane" class="pane active">
+            <div class="app-header row-between">
+              <h2>Anuncios</h2>
+              <button id="btnNewAd" class="hdr-btn">＋</button>
+            </div>
+            <div class="chip-row" id="adsFilterRow">
+              <button class="chip active" data-ad-cat="Todos">Todos</button>
+              <button class="chip" data-ad-cat="Vehículos">Vehículos</button>
+              <button class="chip" data-ad-cat="Servicios">Servicios</button>
+              <button class="chip" data-ad-cat="Trabajo">Trabajo</button>
+              <button class="chip" data-ad-cat="Eventos">Eventos</button>
+            </div>
+            <div id="adsList" class="ios-list scroll-area"></div>
+          </div>
+
+          <div id="adFormPane" class="pane">
+            <div class="sub-nav">
+              <button id="btnAdCancel" class="link-btn">Cancelar</button>
+              <strong>Publicar anuncio</strong>
+              <button id="btnAdSubmit" class="link-btn bold">Publicar</button>
+            </div>
+            <div class="form-stack">
+              <label class="field-lbl">Categoría</label>
+              <select id="adCategory" class="ios-input">
+                <option value="Vehículos">Vehículos</option>
+                <option value="Servicios">Servicios</option>
+                <option value="Trabajo">Trabajo</option>
+                <option value="Eventos">Eventos</option>
+                <option value="Otros">Otros</option>
+              </select>
+              <label class="field-lbl">Título</label>
+              <input id="adTitle" class="ios-input" type="text" maxlength="60" placeholder="Ej. Vendo deportivo tuning" />
+              <label class="field-lbl">Precio ($ — 0 si es gratis/a convenir)</label>
+              <input id="adPrice" class="ios-input" type="number" min="0" placeholder="0" />
+              <label class="field-lbl">Descripción</label>
+              <textarea id="adDesc" class="ios-input ios-textarea" maxlength="260" placeholder="Detalles de tu anuncio..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- APP: SERVICIOS / EMERGENCIAS -->
+        <div id="view-services" class="view app-view">
+          <div class="app-header">
+            <h2>Servicios</h2>
+          </div>
+          <div class="yt-tabs">
+            <button class="yt-tab svc-tab active" data-svc-tab="request">Pedir ayuda</button>
+            <button class="yt-tab svc-tab" data-svc-tab="dispatch">Alertas (<span id="svcAlertCount">0</span>)</button>
+          </div>
+
+          <div id="svc-tab-request" class="pane active scroll-area">
+            <div class="svc-grid" id="svcGrid">
+              <button class="svc-btn active" data-svc="police"><span>🚓</span><strong>Policía 911</strong></button>
+              <button class="svc-btn" data-svc="ems"><span>🚑</span><strong>EMS</strong></button>
+              <button class="svc-btn" data-svc="mechanic"><span>🔧</span><strong>Mecánico</strong></button>
+              <button class="svc-btn" data-svc="taxi"><span>🚕</span><strong>Taxi</strong></button>
+              <button class="svc-btn" data-svc="staff"><span>🛡️</span><strong>Staff</strong></button>
+            </div>
+            <div class="ios-card">
+              <div class="card-label">DESCRIPCIÓN (SE ENVÍA CON TU GPS ACTUAL)</div>
+              <textarea id="svcMessage" class="ios-input ios-textarea" maxlength="220" placeholder="Describe qué ocurre o dónde estás..."></textarea>
+              <button id="btnSendService" class="pill-btn primary" style="width:100%;margin-top:10px;padding:10px">Enviar alerta con GPS</button>
+            </div>
+          </div>
+
+          <div id="svc-tab-dispatch" class="pane">
+            <div id="svcAlertsList" class="ios-list scroll-area"></div>
+          </div>
+        </div>
+
+        <!-- APP: MAPAS / GPS -->
+        <div id="view-maps" class="view app-view">
+          <div class="app-header row-between">
+            <h2>Mapas GPS</h2>
+            <button id="btnToggleNewPlace" class="hdr-btn">＋</button>
+          </div>
+          <div class="maps-current-card">
+            <div>
+              <div class="card-label">TU UBICACIÓN ACTUAL</div>
+              <div id="mapsCurrentCoords" class="maps-coords">0.0, 0.0, 0.0</div>
+            </div>
+            <span id="mapsCurrentDir" class="widget-badge" style="color:var(--blue)">N 0°</span>
+          </div>
+          <div id="newPlaceBox" class="ios-card hidden" style="margin:0 14px 10px">
+            <div class="card-label">GUARDAR POSICIÓN ACTUAL</div>
+            <div style="display:flex;flex-direction:column;gap:7px">
+              <input id="placeName" class="ios-input" type="text" maxlength="48" placeholder="Ej. Mi casa / Taller" />
+              <div style="display:flex;gap:7px">
+                <select id="placeCategory" class="ios-input" style="flex:1">
+                  <option value="Casa">Casa</option>
+                  <option value="Trabajo">Trabajo</option>
+                  <option value="Taller">Taller</option>
+                  <option value="Punto">Punto</option>
+                  <option value="Otro">Otro</option>
+                </select>
+                <button id="btnSavePlace" class="pill-btn primary">Guardar</button>
+              </div>
+            </div>
+          </div>
+          <div id="placesList" class="ios-list scroll-area"></div>
+        </div>
+
+        <!-- APP: RADIO FM -->
+        <div id="view-radio" class="view app-view">
+          <div class="app-header row-between">
+            <h2>Radio FM</h2>
+            <button id="btnRadioStopTop" class="pill-btn hidden">■ Parar</button>
+          </div>
+          <div class="radio-hero">
+            <div class="radio-disc" id="radioDisc">🎵</div>
+            <div class="radio-now-name" id="radioNowName">Radio apagada</div>
+            <div class="radio-now-genre" id="radioNowGenre">Elige una emisora</div>
+            <div class="radio-vol-row">
+              <span>🔈</span>
+              <input id="radioVolume" type="range" min="0" max="100" value="45" />
+              <span id="radioVolPct">45%</span>
+            </div>
+            <button id="btnRadioToggle" class="pill-btn primary" style="margin-top:8px;padding:7px 22px">Reproducir</button>
+          </div>
+          <div class="yt-url-bar">
+            <input id="radioCustomUrl" class="ios-input" type="text" placeholder="URL stream MP3/AAC personalizada..." />
+            <button id="btnRadioCustomPlay" class="pill-btn primary">Oír</button>
+          </div>
+          <div id="radioList" class="ios-list scroll-area"></div>
+          <audio id="radioAudio" preload="none"></audio>
+        </div>
+
+        <!-- APP: ALARMAS Y TEMPORIZADOR -->
+        <div id="view-alarms" class="view app-view">
+          <div class="app-header">
+            <h2>Alarmas</h2>
+          </div>
+          <div class="scroll-area">
+            <div class="ios-card">
+              <div class="card-label">TEMPORIZADOR (CUENTA REGRESIVA)</div>
+              <div id="timerDisplay" class="stopwatch-time">00:00</div>
+              <div class="timer-presets">
+                <button class="pill-btn" data-timer-sec="30">30s</button>
+                <button class="pill-btn" data-timer-sec="60">1m</button>
+                <button class="pill-btn" data-timer-sec="180">3m</button>
+                <button class="pill-btn" data-timer-sec="300">5m</button>
+              </div>
+              <div class="sw-actions" style="margin-top:10px">
+                <button id="btnTimerReset" class="pill-btn">Cancelar</button>
+                <button id="btnTimerToggle" class="pill-btn primary">Iniciar</button>
+              </div>
+            </div>
+
+            <div class="ios-card">
+              <div class="card-label">NUEVA ALARMA (HORA DEL JUEGO)</div>
+              <div style="display:flex;gap:6px;margin-top:6px">
+                <input id="alarmHour" class="ios-input" type="number" min="0" max="23" placeholder="HH" style="width:62px" />
+                <input id="alarmMin" class="ios-input" type="number" min="0" max="59" placeholder="MM" style="width:62px" />
+                <input id="alarmLabel" class="ios-input" type="text" maxlength="28" placeholder="Etiqueta..." style="flex:1" />
+                <button id="btnAddAlarm" class="pill-btn primary">＋</button>
+              </div>
+            </div>
+
+            <div id="alarmsList" class="ios-list"></div>
+          </div>
+        </div>
+
+        <!-- APP: CARTERA / APPLE PAY -->
+        <div id="view-wallet" class="view app-view">
+          <div class="app-header">
+            <h2>Cartera</h2>
+          </div>
+          <div class="scroll-area">
+            <div class="apple-card">
+              <div class="apple-card-top">
+                <span>VI:MP Pay</span>
+                <span>TITANIUM</span>
+              </div>
+              <div class="apple-card-bal" id="walletBalance">$0</div>
+              <div class="apple-card-foot">
+                <span id="walletOwner">Jugador</span>
+                <span id="walletNumber">555-0000</span>
+              </div>
+            </div>
+
+            <div class="ios-card">
+              <div class="card-label">ENVIAR DINERO POR NÚMERO</div>
+              <div style="display:flex;flex-direction:column;gap:7px;margin-top:6px">
+                <input id="payTo" class="ios-input" type="text" placeholder="Número destino (ej. 555-1234)" />
+                <div style="display:flex;gap:7px">
+                  <input id="payAmount" class="ios-input" type="number" min="1" placeholder="Cantidad ($)" style="flex:1" />
+                  <button id="btnPaySend" class="pill-btn primary">Enviar</button>
+                </div>
+                <input id="payNote" class="ios-input" type="text" maxlength="80" placeholder="Concepto (opcional)" />
+              </div>
+            </div>
+
+            <div class="section-lbl">MOVIMIENTOS RECIENTES</div>
+            <div id="walletTxList" class="ios-list"></div>
+          </div>
         </div>
 
         <!-- APP: AJUSTES -->

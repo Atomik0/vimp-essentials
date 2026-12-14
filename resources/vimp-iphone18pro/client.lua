@@ -335,6 +335,69 @@ RegisterNUICallback('youtubeDelete', function(data, cb)
     cb({ ok = true })
 end)
 
+RegisterNUICallback('adCreate', function(data, cb)
+    if type(data) == 'table' then
+        TriggerServerEvent('vimp-phone:adCreate', data)
+    end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('adDelete', function(data, cb)
+    if type(data) == 'table' and data.id then
+        TriggerServerEvent('vimp-phone:adDelete', data.id)
+    end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('placeSaveCurrent', function(data, cb)
+    if type(data) == 'table' then
+        local t = getGameTelemetry()
+        TriggerServerEvent('vimp-phone:placeSave', {
+            name = data.name,
+            category = data.category,
+            x = t.x,
+            y = t.y,
+            z = t.z,
+        })
+    end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('placeDelete', function(data, cb)
+    if type(data) == 'table' and data.id then
+        TriggerServerEvent('vimp-phone:placeDelete', data.id)
+    end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('serviceAlert', function(data, cb)
+    if type(data) == 'table' then
+        local t = getGameTelemetry()
+        TriggerServerEvent('vimp-phone:serviceAlert', {
+            service = data.service,
+            message = data.message,
+            x = t.x,
+            y = t.y,
+            z = t.z,
+        })
+    end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('serviceResolve', function(data, cb)
+    if type(data) == 'table' and data.id then
+        TriggerServerEvent('vimp-phone:serviceResolve', data.id)
+    end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('walletTransfer', function(data, cb)
+    if type(data) == 'table' then
+        TriggerServerEvent('vimp-phone:walletTransfer', data)
+    end
+    cb({ ok = true })
+end)
+
 RegisterNUICallback('settingsSave', function(data, cb)
     if type(data) == 'table' then
         TriggerServerEvent('vimp-phone:settingsSave', data)
@@ -366,6 +429,26 @@ end)
 
 RegisterNetEvent('vimp-phone:youtubeUpdated', function(videos)
     SendNUIMessage({ type = 'youtube', videos = videos })
+end)
+
+RegisterNetEvent('vimp-phone:adsUpdated', function(ads)
+    SendNUIMessage({ type = 'ads', ads = ads })
+end)
+
+RegisterNetEvent('vimp-phone:placesUpdated', function(places)
+    SendNUIMessage({ type = 'places', places = places })
+end)
+
+RegisterNetEvent('vimp-phone:alertsUpdated', function(alerts)
+    SendNUIMessage({ type = 'alerts', alerts = alerts })
+end)
+
+RegisterNetEvent('vimp-phone:serviceIncoming', function(alert)
+    SendNUIMessage({ type = 'serviceIncoming', alert = alert, keyHint = PHONE_KEY })
+end)
+
+RegisterNetEvent('vimp-phone:walletUpdated', function(wallet)
+    SendNUIMessage({ type = 'wallet', wallet = wallet })
 end)
 
 RegisterNetEvent('vimp-phone:settingsUpdated', function(settings)

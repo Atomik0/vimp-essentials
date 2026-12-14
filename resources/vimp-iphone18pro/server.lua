@@ -5,6 +5,7 @@
 local PREFIX = (GetConvar('vimp_phone_prefix', Config.PhonePrefix or '555'):gsub('%D', ''))
 if #PREFIX < 2 or #PREFIX > 5 then PREFIX = '555' end
 local RING_TIMEOUT = math.max(10, math.min(90, GetConvarInt('vimp_phone_ring_timeout', Config.RingTimeoutSeconds or 30)))
+local STARTING_BALANCE = math.max(0, GetConvarInt('vimp_phone_starting_balance', Config.StartingBalance or 5000))
 
 local dbReady = false
 local accountsBySrc = {}   -- [src] = { identifier, phone_number, owner_name, wallpaper, finish, ringtone, silent, dark_mode }
@@ -158,6 +159,66 @@ local function initDatabase()
         )
     ]])
 
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_ads (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_number TEXT NOT NULL,
+            author_name TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'Otros',
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            price INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        )
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_places (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_number TEXT NOT NULL,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'Punto',
+            x REAL NOT NULL,
+            y REAL NOT NULL,
+            z REAL NOT NULL,
+            created_at INTEGER NOT NULL
+        )
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_alerts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            caller_number TEXT NOT NULL,
+            caller_name TEXT NOT NULL,
+            service TEXT NOT NULL,
+            message TEXT NOT NULL,
+            x REAL NOT NULL,
+            y REAL NOT NULL,
+            z REAL NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open',
+            created_at INTEGER NOT NULL
+        )
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_wallets (
+            phone_number TEXT PRIMARY KEY,
+            balance INTEGER NOT NULL DEFAULT 5000,
+            updated_at INTEGER NOT NULL
+        )
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            from_number TEXT NOT NULL,
+            to_number TEXT NOT NULL,
+            amount INTEGER NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL
+        )
+    ]])
+
     dbReady = true
     print('^2[vimp-iphone18pro] Tablas de base de datos listas (oxmysql/SQLite).^7')
 end
@@ -279,6 +340,68 @@ local function fetchYoutube(ownerNumber)
     ]], { ownerNumber }) or {}
 end
 
+local function fetchAds()
+    return MySQL.query.await([[
+        SELECT id, owner_number, author_name, category, title, description, price, created_at
+        FROM vimp_phone_ads
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+    ]], { Config.MaxAds or 60 }) or {}
+end
+
+local function fetchPlaces(ownerNumber)
+    return MySQL.query.await([[
+        SELECT id, name, category, x, y, z, created_at
+        FROM vimp_phone_places
+        WHERE owner_number = ?
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+    ]], { ownerNumber, Config.MaxPlaces or 80 }) or {}
+end
+
+local function canSeeDispatch(src)
+    if Config.ServicesOpenDispatch ~= false then return true end
+    return IsPlayerAceAllowed(src, 'vimp.phone.dispatch') or IsPlayerAceAllowed(src, 'command.notify')
+end
+
+local function fetchAlerts(src, ownerNumber)
+    if canSeeDispatch(src) then
+        return MySQL.query.await([[
+            SELECT id, caller_number, caller_name, service, message, x, y, z, status, created_at
+            FROM vimp_phone_alerts
+            ORDER BY created_at DESC, id DESC
+            LIMIT 40
+        ]]) or {}
+    end
+    return MySQL.query.await([[
+        SELECT id, caller_number, caller_name, service, message, x, y, z, status, created_at
+        FROM vimp_phone_alerts
+        WHERE caller_number = ?
+        ORDER BY created_at DESC, id DESC
+        LIMIT 20
+    ]], { ownerNumber }) or {}
+end
+
+local function ensureWalletBalance(phoneNumber)
+    local bal = MySQL.scalar.await('SELECT balance FROM vimp_phone_wallets WHERE phone_number = ?', { phoneNumber })
+    if bal ~= nil then return tonumber(bal) or 0 end
+    MySQL.insert.await(
+        'INSERT INTO vimp_phone_wallets (phone_number, balance, updated_at) VALUES (?, ?, ?)',
+        { phoneNumber, STARTING_BALANCE, nowSec() }
+    )
+    return STARTING_BALANCE
+end
+
+local function fetchTransactions(ownerNumber)
+    return MySQL.query.await([[
+        SELECT id, from_number, to_number, amount, note, created_at
+        FROM vimp_phone_transactions
+        WHERE from_number = ? OR to_number = ?
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+    ]], { ownerNumber, ownerNumber, Config.MaxTransactions or 60 }) or {}
+end
+
 local function lookupContactName(ownerNumber, targetNumber)
     local name = MySQL.scalar.await(
         'SELECT contact_name FROM vimp_phone_contacts WHERE owner_number = ? AND contact_number = ? LIMIT 1',
@@ -305,6 +428,14 @@ local function buildSyncPayload(src)
         messages = fetchMessages(acc.phone_number),
         notes = fetchNotes(acc.phone_number),
         youtube = fetchYoutube(acc.phone_number),
+        ads = fetchAds(),
+        places = fetchPlaces(acc.phone_number),
+        alerts = fetchAlerts(src, acc.phone_number),
+        canDispatch = canSeeDispatch(src),
+        wallet = {
+            balance = ensureWalletBalance(acc.phone_number),
+            transactions = fetchTransactions(acc.phone_number),
+        },
     }
 end
 
@@ -743,6 +874,211 @@ RegisterNetEvent('vimp-phone:youtubeDelete', function(itemId)
     TriggerClientEvent('vimp-phone:youtubeUpdated', src, fetchYoutube(acc.phone_number))
 end)
 
+-- ---- Anuncios / Mercado ----------------------------------------------------------------------------
+
+local VALID_AD_CATS = { ['Vehículos'] = true, ['Servicios'] = true, ['Trabajo'] = true, ['Eventos'] = true, ['Otros'] = true }
+
+RegisterNetEvent('vimp-phone:adCreate', function(data)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc or type(data) ~= 'table' then return end
+
+    local title = trim(data.title, 60)
+    local desc = trim(data.description, 260)
+    local cat = VALID_AD_CATS[data.category] and data.category or 'Otros'
+    local price = math.max(0, math.min(999999999, math.floor(tonumber(data.price) or 0)))
+
+    if title == '' or desc == '' then
+        TriggerClientEvent('vimp-phone:toast', src, 'Completa el título y la descripción del anuncio.', 'error')
+        return
+    end
+
+    MySQL.insert.await([[
+        INSERT INTO vimp_phone_ads (owner_number, author_name, category, title, description, price, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    ]], { acc.phone_number, acc.owner_name, cat, title, desc, price, nowSec() })
+
+    local allAds = fetchAds()
+    TriggerClientEvent('vimp-phone:adsUpdated', -1, allAds)
+    TriggerClientEvent('vimp-phone:toast', src, 'Anuncio publicado.', 'success')
+end)
+
+RegisterNetEvent('vimp-phone:adDelete', function(adId)
+    local src = source
+    local acc = ensureAccount(src)
+    local id = tonumber(adId)
+    if not acc or not id then return end
+
+    MySQL.update.await('DELETE FROM vimp_phone_ads WHERE id = ? AND owner_number = ?', { id, acc.phone_number })
+    TriggerClientEvent('vimp-phone:adsUpdated', -1, fetchAds())
+    TriggerClientEvent('vimp-phone:toast', src, 'Anuncio eliminado.', 'info')
+end)
+
+-- ---- Mapas / Lugares guardados ---------------------------------------------------------------------
+
+local VALID_PLACE_CATS = { Casa = true, Trabajo = true, Taller = true, Punto = true, Otro = true }
+
+RegisterNetEvent('vimp-phone:placeSave', function(data)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc or type(data) ~= 'table' then return end
+
+    local name = trim(data.name, 48)
+    local cat = VALID_PLACE_CATS[data.category] and data.category or 'Punto'
+    local x, y, z = tonumber(data.x), tonumber(data.y), tonumber(data.z)
+    if name == '' or not x or not y or not z then
+        TriggerClientEvent('vimp-phone:toast', src, 'Nombre o coordenadas inválidas.', 'error')
+        return
+    end
+
+    MySQL.insert.await([[
+        INSERT INTO vimp_phone_places (owner_number, name, category, x, y, z, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    ]], { acc.phone_number, name, cat, x, y, z, nowSec() })
+
+    TriggerClientEvent('vimp-phone:placesUpdated', src, fetchPlaces(acc.phone_number))
+    TriggerClientEvent('vimp-phone:toast', src, 'Ubicación guardada: ' .. name, 'success')
+end)
+
+RegisterNetEvent('vimp-phone:placeDelete', function(placeId)
+    local src = source
+    local acc = ensureAccount(src)
+    local id = tonumber(placeId)
+    if not acc or not id then return end
+
+    MySQL.update.await('DELETE FROM vimp_phone_places WHERE id = ? AND owner_number = ?', { id, acc.phone_number })
+    TriggerClientEvent('vimp-phone:placesUpdated', src, fetchPlaces(acc.phone_number))
+end)
+
+-- ---- Servicios / Emergencias -----------------------------------------------------------------------
+
+local VALID_SERVICES = {
+    police = 'Policía (911)',
+    ems = 'EMS / Ambulancia',
+    mechanic = 'Mecánico',
+    taxi = 'Taxi',
+    staff = 'Staff',
+}
+
+RegisterNetEvent('vimp-phone:serviceAlert', function(data)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc or type(data) ~= 'table' then return end
+
+    local svcKey = tostring(data.service or '')
+    if not VALID_SERVICES[svcKey] then return end
+    local msg = trim(data.message, 220)
+    if msg == '' then msg = 'Solicitud de asistencia en mi ubicación.' end
+    local x, y, z = tonumber(data.x) or 0.0, tonumber(data.y) or 0.0, tonumber(data.z) or 0.0
+
+    MySQL.insert.await([[
+        INSERT INTO vimp_phone_alerts (caller_number, caller_name, service, message, x, y, z, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)
+    ]], { acc.phone_number, acc.owner_name, svcKey, msg, x, y, z, nowSec() })
+
+    for _, pid in ipairs(GetPlayers()) do
+        local p = tonumber(pid)
+        if p then
+            local pAcc = accountsBySrc[p]
+            if canSeeDispatch(p) then
+                TriggerClientEvent('vimp-phone:alertsUpdated', p, fetchAlerts(p, pAcc and pAcc.phone_number or ''))
+                if p ~= src then
+                    TriggerClientEvent('vimp-phone:serviceIncoming', p, {
+                        service = svcKey,
+                        serviceLabel = VALID_SERVICES[svcKey],
+                        callerName = acc.owner_name,
+                        callerNumber = acc.phone_number,
+                        message = msg,
+                    })
+                end
+            elseif p == src then
+                TriggerClientEvent('vimp-phone:alertsUpdated', p, fetchAlerts(p, acc.phone_number))
+            end
+        end
+    end
+
+    TriggerClientEvent('vimp-phone:toast', src, 'Alerta enviada a ' .. VALID_SERVICES[svcKey], 'success')
+end)
+
+RegisterNetEvent('vimp-phone:serviceResolve', function(alertId)
+    local src = source
+    local acc = ensureAccount(src)
+    local id = tonumber(alertId)
+    if not acc or not id or not canSeeDispatch(src) then return end
+
+    MySQL.update.await("UPDATE vimp_phone_alerts SET status = 'done' WHERE id = ?", { id })
+    for _, pid in ipairs(GetPlayers()) do
+        local p = tonumber(pid)
+        if p and canSeeDispatch(p) then
+            local pAcc = accountsBySrc[p]
+            TriggerClientEvent('vimp-phone:alertsUpdated', p, fetchAlerts(p, pAcc and pAcc.phone_number or ''))
+        end
+    end
+end)
+
+-- ---- Cartera / Apple Pay ---------------------------------------------------------------------------
+
+local function pushWallet(src, phoneNumber)
+    TriggerClientEvent('vimp-phone:walletUpdated', src, {
+        balance = ensureWalletBalance(phoneNumber),
+        transactions = fetchTransactions(phoneNumber),
+    })
+end
+
+RegisterNetEvent('vimp-phone:walletTransfer', function(data)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc or type(data) ~= 'table' then return end
+
+    local toNumber = normalizeNumber(data.to)
+    local amount = math.floor(tonumber(data.amount) or 0)
+    local note = trim(data.note, 80)
+
+    if toNumber == '' or toNumber == acc.phone_number then
+        TriggerClientEvent('vimp-phone:toast', src, 'Número de destino no válido.', 'error')
+        return
+    end
+    if amount <= 0 or amount > 100000000 then
+        TriggerClientEvent('vimp-phone:toast', src, 'Cantidad no válida.', 'error')
+        return
+    end
+
+    local destExists = MySQL.scalar.await('SELECT 1 FROM vimp_phone_accounts WHERE phone_number = ? LIMIT 1', { toNumber })
+    if not destExists then
+        TriggerClientEvent('vimp-phone:toast', src, 'El número ' .. toNumber .. ' no existe.', 'error')
+        return
+    end
+
+    local myBal = ensureWalletBalance(acc.phone_number)
+    if myBal < amount then
+        TriggerClientEvent('vimp-phone:toast', src, 'Saldo insuficiente.', 'error')
+        return
+    end
+
+    ensureWalletBalance(toNumber)
+    local ts = nowSec()
+    local ok = MySQL.transaction.await({
+        { query = 'UPDATE vimp_phone_wallets SET balance = balance - ?, updated_at = ? WHERE phone_number = ? AND balance >= ?', values = { amount, ts, acc.phone_number, amount } },
+        { query = 'UPDATE vimp_phone_wallets SET balance = balance + ?, updated_at = ? WHERE phone_number = ?', values = { amount, ts, toNumber } },
+        { query = 'INSERT INTO vimp_phone_transactions (from_number, to_number, amount, note, created_at) VALUES (?, ?, ?, ?, ?)', values = { acc.phone_number, toNumber, amount, note, ts } },
+    })
+
+    if not ok then
+        TriggerClientEvent('vimp-phone:toast', src, 'No se pudo completar la transferencia.', 'error')
+        return
+    end
+
+    pushWallet(src, acc.phone_number)
+    TriggerClientEvent('vimp-phone:toast', src, ('Enviaste $%d a %s'):format(amount, toNumber), 'success')
+
+    local targetSrc = findOnlineSourceByNumber(toNumber, src)
+    if targetSrc and GetPlayerName(targetSrc) then
+        pushWallet(targetSrc, toNumber)
+        local senderName = lookupContactName(toNumber, acc.phone_number) or acc.phone_number
+        TriggerClientEvent('vimp-phone:toast', targetSrc, ('Recibiste $%d de %s'):format(amount, senderName), 'success')
+    end
+end)
+
 -- ---- ajustes ---------------------------------------------------------------------------------------
 
 local VALID_WALLPAPERS = {
@@ -806,4 +1142,34 @@ exports('GetSourceByPhoneNumber', function(number)
     local norm = normalizeNumber(number)
     if norm == '' then return nil end
     return findOnlineSourceByNumber(norm)
+end)
+
+exports('GetBalance', function(src)
+    local acc = ensureAccount(src)
+    return acc and ensureWalletBalance(acc.phone_number) or 0
+end)
+
+exports('AddMoney', function(src, amount, note)
+    local acc = ensureAccount(src)
+    amount = math.floor(tonumber(amount) or 0)
+    if not acc or amount <= 0 then return false end
+    ensureWalletBalance(acc.phone_number)
+    local ts = nowSec()
+    MySQL.update.await('UPDATE vimp_phone_wallets SET balance = balance + ?, updated_at = ? WHERE phone_number = ?', { amount, ts, acc.phone_number })
+    MySQL.insert.await('INSERT INTO vimp_phone_transactions (from_number, to_number, amount, note, created_at) VALUES (?, ?, ?, ?, ?)', { 'SYSTEM', acc.phone_number, amount, trim(note or 'Depósito', 80), ts })
+    pushWallet(src, acc.phone_number)
+    return true
+end)
+
+exports('RemoveMoney', function(src, amount, note)
+    local acc = ensureAccount(src)
+    amount = math.floor(tonumber(amount) or 0)
+    if not acc or amount <= 0 then return false end
+    local bal = ensureWalletBalance(acc.phone_number)
+    if bal < amount then return false end
+    local ts = nowSec()
+    MySQL.update.await('UPDATE vimp_phone_wallets SET balance = balance - ?, updated_at = ? WHERE phone_number = ?', { amount, ts, acc.phone_number })
+    MySQL.insert.await('INSERT INTO vimp_phone_transactions (from_number, to_number, amount, note, created_at) VALUES (?, ?, ?, ?, ?)', { acc.phone_number, 'SYSTEM', amount, trim(note or 'Pago', 80), ts })
+    pushWallet(src, acc.phone_number)
+    return true
 end)

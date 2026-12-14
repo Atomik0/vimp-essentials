@@ -1,9 +1,9 @@
 {
   "name": "vimp-iphone18pro",
   "title": "iPhone 18 Pro",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "kind": "server",
-  "summary": "iPhone 18 Pro con Isla Dinámica, números persistentes, contactos, llamadas con voz, mensajes, YouTube, notas, calculadora y ajustes.",
+  "summary": "iPhone 18 Pro con Isla Dinámica, llamadas con voz, contactos, SMS, YouTube, anuncios, servicios 911, mapas GPS, radio FM, alarmas y cartera.",
   "authors": ["Atomik0"],
   "license": "MIT",
   "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-iphone18pro",
@@ -12,7 +12,8 @@
   "convars": [
     { "name": "vimp_phone_key", "default": "M", "description": "Tecla por defecto para abrir/cerrar el iPhone 18 Pro" },
     { "name": "vimp_phone_prefix", "default": "555", "description": "Prefijo de 3 dígitos para los números de teléfono generados" },
-    { "name": "vimp_phone_ring_timeout", "default": "30", "description": "Segundos máximos que suena una llamada antes de marcarse como perdida" }
+    { "name": "vimp_phone_ring_timeout", "default": "30", "description": "Segundos máximos que suena una llamada antes de marcarse como perdida" },
+    { "name": "vimp_phone_starting_balance", "default": "5000", "description": "Saldo inicial de la cartera (VI:MP Pay) para cuentas nuevas" }
   ],
   "tags": ["phone", "iphone", "nui", "voice", "roleplay"]
 }

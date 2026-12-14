@@ -40,6 +40,18 @@ const state = {
   youtubeSaved: [],
   youtubeTab: 'explore',
   youtubePlaying: null, // { videoId, title }
+  ads: [],
+  adFilter: 'Todos',
+  places: [],
+  alerts: [],
+  canDispatch: true,
+  selectedService: 'police',
+  serviceTab: 'request',
+  wallet: { balance: 0, transactions: [] },
+  radio: { playing: false, station: null, volume: 0.45 },
+  timer: { running: false, remainingMs: 0, lastTick: 0 },
+  alarms: [],
+  lastAlarmKey: '',
   selectedContactId: null,
   activeChatPeer: null,
   call: null,          // { callId, mode: 'outgoing'|'incoming'|'active', number, name, startedAt, muted, speaker, minimized }
@@ -266,7 +278,22 @@ function renderDynamicIsland() {
     return;
   }
 
-  // 4. YouTube reproduciendo en segundo plano
+  // 4. Temporizador activo
+  if (state.timer.running && state.timer.remainingMs > 0) {
+    di.className = 'dynamic-island di-pill';
+    content.innerHTML = `
+      <div class="di-left">
+        <div class="di-dot-icon orange">⏳</div>
+        <div class="di-title">Temporizador</div>
+      </div>
+      <div class="di-timer" style="color:#ff9f0a">${formatDuration(Math.ceil(state.timer.remainingMs / 1000))}</div>
+    `;
+    di.onclick = () => openApp('alarms');
+    renderExternalIsland();
+    return;
+  }
+
+  // 5. YouTube reproduciendo en segundo plano
   if (state.youtubePlaying) {
     di.className = 'dynamic-island di-pill';
     content.innerHTML = `
@@ -281,7 +308,22 @@ function renderDynamicIsland() {
     return;
   }
 
-  // 5. Cronómetro activo
+  // 6. Radio FM sonando
+  if (state.radio.playing && state.radio.station) {
+    di.className = 'dynamic-island di-pill';
+    content.innerHTML = `
+      <div class="di-left">
+        <div class="di-dot-icon red">🎵</div>
+        <div class="di-title">${esc(state.radio.station.name)}</div>
+      </div>
+      <div class="di-timer" style="color:#ff375f">FM</div>
+    `;
+    di.onclick = () => openApp('radio');
+    renderExternalIsland();
+    return;
+  }
+
+  // 7. Cronómetro activo
   if (state.stopwatch.running) {
     di.className = 'dynamic-island di-pill';
     content.innerHTML = `
@@ -366,6 +408,12 @@ function openApp(appName) {
   }
   if (appName === 'weather') renderTelemetry();
   if (appName === 'youtube') renderYoutube();
+  if (appName === 'ads') { showAdsPane('adsListPane'); renderAds(); }
+  if (appName === 'services') renderServices();
+  if (appName === 'maps') renderPlaces();
+  if (appName === 'radio') renderRadio();
+  if (appName === 'alarms') { renderTimer(); renderAlarms(); }
+  if (appName === 'wallet') renderWallet();
   if (appName === 'settings') renderSettings();
 }
 
@@ -401,6 +449,11 @@ function renderTelemetry() {
   $('wCoords').textContent = `${t.x}, ${t.y}, ${t.z}`;
   $('wHeading').textContent = `${t.heading}° (${card})`;
   $('wHealth').textContent = `${t.health}%`;
+  if ($('mapsCurrentCoords')) {
+    $('mapsCurrentCoords').textContent = `${t.x}, ${t.y}, ${t.z}`;
+    $('mapsCurrentDir').textContent = `${card} ${t.heading}°`;
+  }
+  checkGameAlarms(t.hour, t.minute);
 }
 
 function updateBadges() {
@@ -937,6 +990,310 @@ function renderYoutube() {
   });
 }
 
+// ---- APP: ANUNCIOS / MERCADO -----------------------------------------------------------------------
+
+function showAdsPane(id) {
+  ['adsListPane', 'adFormPane'].forEach((p) => $(p).classList.toggle('active', p === id));
+}
+
+function renderAds() {
+  document.querySelectorAll('[data-ad-cat]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.adCat === state.adFilter);
+  });
+  const list = $('adsList');
+  const items = state.ads.filter((a) => state.adFilter === 'Todos' || a.category === state.adFilter);
+  if (!items.length) {
+    list.innerHTML = '<div class="empty-state">No hay anuncios en esta categoría. Pulsa ＋ para publicar uno.</div>';
+    return;
+  }
+  list.innerHTML = items.map((a) => {
+    const mine = a.owner_number === state.account.number;
+    const priceTxt = a.price > 0 ? `$${Number(a.price).toLocaleString('es-ES')}` : 'A convenir';
+    return `
+      <div class="ad-card">
+        <div class="ad-head">
+          <span class="ad-cat">${esc(a.category)}</span>
+          <span class="ad-price">${esc(priceTxt)}</span>
+        </div>
+        <div class="ad-title">${esc(a.title)}</div>
+        <div class="ad-desc">${esc(a.description)}</div>
+        <div class="ad-foot">
+          <span class="ad-author">${esc(a.author_name)} · ${esc(formatRelTime(a.created_at))}</span>
+          <div class="ad-btns">
+            ${mine
+              ? `<button class="pill-btn yt-stop" data-ad-del="${a.id}">Eliminar</button>`
+              : `<button class="pill-btn" data-ad-msg="${esc(a.owner_number)}">💬</button>
+                 <button class="pill-btn primary" data-ad-call="${esc(a.owner_number)}">📞 Llamar</button>`}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+  list.querySelectorAll('[data-ad-del]').forEach((b) => {
+    b.onclick = () => post('adDelete', { id: Number(b.dataset.adDel) });
+  });
+  list.querySelectorAll('[data-ad-call]').forEach((b) => {
+    b.onclick = () => startCall(b.dataset.adCall);
+  });
+  list.querySelectorAll('[data-ad-msg]').forEach((b) => {
+    b.onclick = () => { openApp('messages'); openChat(b.dataset.adMsg); };
+  });
+}
+
+// ---- APP: SERVICIOS / EMERGENCIAS ------------------------------------------------------------------
+
+const SVC_LABELS = { police: '🚓 Policía 911', ems: '🚑 EMS', mechanic: '🔧 Mecánico', taxi: '🚕 Taxi', staff: '🛡️ Staff' };
+
+function renderServices() {
+  const openCount = state.alerts.filter((a) => a.status === 'open').length;
+  $('svcAlertCount').textContent = String(openCount);
+  document.querySelectorAll('[data-svc-tab]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.svcTab === state.serviceTab);
+  });
+  $('svc-tab-request').classList.toggle('active', state.serviceTab === 'request');
+  $('svc-tab-dispatch').classList.toggle('active', state.serviceTab === 'dispatch');
+  document.querySelectorAll('[data-svc]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.svc === state.selectedService);
+  });
+
+  const list = $('svcAlertsList');
+  if (!state.alerts.length) {
+    list.innerHTML = '<div class="empty-state">No hay alertas registradas.</div>';
+    return;
+  }
+  list.innerHTML = state.alerts.map((a) => `
+    <div class="ad-card" style="${a.status === 'done' ? 'opacity:0.55' : ''}">
+      <div class="ad-head">
+        <span class="ad-cat" style="color:var(--red)">${esc(SVC_LABELS[a.service] || a.service)}</span>
+        <span class="ad-author">${a.status === 'done' ? '✓ Atendida' : esc(formatRelTime(a.created_at))}</span>
+      </div>
+      <div class="ad-title">${esc(a.caller_name)} (${esc(a.caller_number)})</div>
+      <div class="ad-desc">${esc(a.message)}</div>
+      <div class="ad-foot">
+        <span class="ad-author">📍 ${Number(a.x).toFixed(0)}, ${Number(a.y).toFixed(0)}</span>
+        <div class="ad-btns">
+          <button class="pill-btn" data-svc-gps="${a.x},${a.y}">📍 GPS</button>
+          <button class="pill-btn" data-svc-call="${esc(a.caller_number)}">📞</button>
+          ${state.canDispatch && a.status === 'open' ? `<button class="pill-btn primary" data-svc-done="${a.id}">✓</button>` : ''}
+        </div>
+      </div>
+    </div>
+  `).join('');
+  list.querySelectorAll('[data-svc-gps]').forEach((b) => {
+    b.onclick = () => {
+      const [x, y] = b.dataset.svcGps.split(',').map(Number);
+      post('setWaypoint', { x, y });
+    };
+  });
+  list.querySelectorAll('[data-svc-call]').forEach((b) => {
+    b.onclick = () => startCall(b.dataset.svcCall);
+  });
+  list.querySelectorAll('[data-svc-done]').forEach((b) => {
+    b.onclick = () => post('serviceResolve', { id: Number(b.dataset.svcDone) });
+  });
+}
+
+// ---- APP: MAPAS / GPS ------------------------------------------------------------------------------
+
+function renderPlaces() {
+  const list = $('placesList');
+  if (!state.places.length) {
+    list.innerHTML = '<div class="empty-state">No tienes lugares guardados. Pulsa ＋ para guardar tu posición actual.</div>';
+    return;
+  }
+  const icons = { Casa: '🏠', Trabajo: '💼', Taller: '🔧', Punto: '📍', Otro: '⭐' };
+  list.innerHTML = state.places.map((p) => {
+    const dist = Math.round(Math.hypot((p.x || 0) - (state.telemetry.x || 0), (p.y || 0) - (state.telemetry.y || 0)));
+    return `
+      <div class="list-row" data-place-gps="${p.x},${p.y}">
+        <div class="avatar" style="background:var(--green)">${icons[p.category] || '📍'}</div>
+        <div class="row-main">
+          <div class="row-title">${esc(p.name)}</div>
+          <div class="row-sub">${esc(p.category)} · ${dist} m · (${Number(p.x).toFixed(0)}, ${Number(p.y).toFixed(0)})</div>
+        </div>
+        <button class="yt-del" data-place-del="${p.id}" title="Eliminar">✕</button>
+      </div>
+    `;
+  }).join('');
+  list.querySelectorAll('[data-place-del]').forEach((b) => {
+    b.onclick = (e) => { e.stopPropagation(); post('placeDelete', { id: Number(b.dataset.placeDel) }); };
+  });
+  list.querySelectorAll('[data-place-gps]').forEach((row) => {
+    row.onclick = () => {
+      const [x, y] = row.dataset.placeGps.split(',').map(Number);
+      post('setWaypoint', { x, y });
+    };
+  });
+}
+
+// ---- APP: RADIO FM ---------------------------------------------------------------------------------
+
+const RADIO_STATIONS = [
+  { id: 'groove', name: 'Groove Salad', genre: 'Ambient / Chillout', url: 'https://ice1.somafm.com/groovesalad-128-mp3' },
+  { id: 'vapor', name: 'Vaporwaves', genre: 'Synthwave / Vice Vibes', url: 'https://ice1.somafm.com/vaporwaves-128-mp3' },
+  { id: 'defcon', name: 'DEF CON Radio', genre: 'Electronic / Techno', url: 'https://ice1.somafm.com/defcon-128-mp3' },
+  { id: 'indie', name: 'Indie Pop Rocks!', genre: 'Indie / Alternative', url: 'https://ice1.somafm.com/indiepop-128-mp3' },
+  { id: 'lush', name: 'Lush FM', genre: 'Dream Pop / Vocals', url: 'https://ice1.somafm.com/lush-128-mp3' },
+  { id: 'metal', name: 'Metal Detector', genre: 'Rock / Metal', url: 'https://ice1.somafm.com/metal-128-mp3' },
+];
+
+function playRadioStation(station) {
+  const audio = $('radioAudio');
+  if (!station || !station.url) return;
+  if (state.youtubePlaying) stopYoutubeVideo();
+  state.radio.station = station;
+  state.radio.playing = true;
+  audio.src = station.url;
+  audio.volume = state.account.silent ? 0 : state.radio.volume;
+  audio.play().catch(() => {
+    showIslandToast('Error de emisora', 'No se pudo cargar el stream', 'error');
+  });
+  renderRadio();
+  renderDynamicIsland();
+}
+
+function stopRadio() {
+  const audio = $('radioAudio');
+  audio.pause();
+  audio.src = '';
+  state.radio.playing = false;
+  renderRadio();
+  renderDynamicIsland();
+}
+
+function renderRadio() {
+  const playing = state.radio.playing && state.radio.station;
+  $('radioDisc').classList.toggle('spinning', !!playing);
+  $('radioNowName').textContent = playing ? state.radio.station.name : 'Radio apagada';
+  $('radioNowGenre').textContent = playing ? state.radio.station.genre : 'Elige una emisora';
+  $('btnRadioToggle').textContent = playing ? 'Pausar' : 'Reproducir';
+  $('btnRadioStopTop').classList.toggle('hidden', !playing);
+  $('radioVolume').value = String(Math.round(state.radio.volume * 100));
+  $('radioVolPct').textContent = `${Math.round(state.radio.volume * 100)}%`;
+
+  const list = $('radioList');
+  list.innerHTML = RADIO_STATIONS.map((s) => {
+    const active = playing && state.radio.station.id === s.id;
+    return `
+      <div class="list-row" data-radio-id="${s.id}" style="${active ? 'border-color:#ff375f' : ''}">
+        <div class="avatar" style="background:${active ? '#ff375f' : '#3a3a44'}">${active ? '♫' : '📻'}</div>
+        <div class="row-main">
+          <div class="row-title">${esc(s.name)}</div>
+          <div class="row-sub">${esc(s.genre)}</div>
+        </div>
+        <div class="row-right">${active ? 'EN VIVO' : '▶'}</div>
+      </div>
+    `;
+  }).join('');
+  list.querySelectorAll('[data-radio-id]').forEach((el) => {
+    el.onclick = () => {
+      const st = RADIO_STATIONS.find((x) => x.id === el.dataset.radioId);
+      if (st) playRadioStation(st);
+    };
+  });
+}
+
+// ---- APP: ALARMAS Y TEMPORIZADOR -------------------------------------------------------------------
+
+function loadAlarms() {
+  try {
+    const raw = localStorage.getItem('vimp_phone_alarms');
+    if (raw) state.alarms = JSON.parse(raw) || [];
+  } catch {}
+}
+function saveAlarms() {
+  try { localStorage.setItem('vimp_phone_alarms', JSON.stringify(state.alarms)); } catch {}
+}
+
+function triggerAlarmSound(title, sub) {
+  if (!state.account.silent) {
+    for (let i = 0; i < 3; i++) {
+      playTone(880, 160, 0.08, 'triangle', i * 320);
+      playTone(1175, 160, 0.08, 'triangle', i * 320 + 140);
+    }
+  }
+  showIslandToast(title, sub, 'info');
+  if (!state.open) renderExternalIsland({ title, body: sub });
+}
+
+function checkGameAlarms(hour, minute) {
+  const key = `${pad(hour)}:${pad(minute)}`;
+  if (key === state.lastAlarmKey) return;
+  state.lastAlarmKey = key;
+  for (const a of state.alarms) {
+    if (a.enabled && a.hour === hour && a.minute === minute) {
+      triggerAlarmSound(`⏰ Alarma ${key}`, a.label || 'Hora del juego');
+    }
+  }
+}
+
+function renderTimer() {
+  $('timerDisplay').textContent = formatDuration(Math.ceil(state.timer.remainingMs / 1000));
+  $('btnTimerToggle').textContent = state.timer.running ? 'Pausar' : 'Iniciar';
+}
+
+function renderAlarms() {
+  const list = $('alarmsList');
+  if (!state.alarms.length) {
+    list.innerHTML = '<div class="empty-state">No hay alarmas programadas.</div>';
+    return;
+  }
+  list.innerHTML = state.alarms.map((a, idx) => `
+    <div class="list-row">
+      <div class="row-main">
+        <div class="row-title" style="font-size:18px">${pad(a.hour)}:${pad(a.minute)}</div>
+        <div class="row-sub">${esc(a.label || 'Alarma')}</div>
+      </div>
+      <input type="checkbox" data-alarm-toggle="${idx}" ${a.enabled ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--green)" />
+      <button class="yt-del" data-alarm-del="${idx}">✕</button>
+    </div>
+  `).join('');
+  list.querySelectorAll('[data-alarm-toggle]').forEach((cb) => {
+    cb.onchange = () => {
+      state.alarms[Number(cb.dataset.alarmToggle)].enabled = cb.checked;
+      saveAlarms();
+    };
+  });
+  list.querySelectorAll('[data-alarm-del]').forEach((btn) => {
+    btn.onclick = () => {
+      state.alarms.splice(Number(btn.dataset.alarmDel), 1);
+      saveAlarms();
+      renderAlarms();
+    };
+  });
+}
+
+// ---- APP: CARTERA / APPLE PAY ----------------------------------------------------------------------
+
+function renderWallet() {
+  $('walletBalance').textContent = `$${Number(state.wallet.balance || 0).toLocaleString('es-ES')}`;
+  $('walletOwner').textContent = state.account.ownerName;
+  $('walletNumber').textContent = state.account.number;
+  const list = $('walletTxList');
+  const txs = state.wallet.transactions || [];
+  if (!txs.length) {
+    list.innerHTML = '<div class="empty-state">Aún no hay movimientos en tu cuenta.</div>';
+    return;
+  }
+  list.innerHTML = txs.map((tx) => {
+    const incoming = tx.to_number === state.account.number;
+    const peer = incoming ? tx.from_number : tx.to_number;
+    const label = peer === 'SYSTEM' ? 'Sistema' : contactNameFor(peer);
+    return `
+      <div class="list-row">
+        <div class="avatar" style="background:${incoming ? 'var(--green)' : 'var(--blue)'}">${incoming ? '↙' : '↗'}</div>
+        <div class="row-main">
+          <div class="row-title">${esc(label)}</div>
+          <div class="row-sub">${esc(tx.note || (incoming ? 'Transferencia recibida' : 'Transferencia enviada'))} · ${esc(formatRelTime(tx.created_at))}</div>
+        </div>
+        <div class="row-right" style="font-size:13px;font-weight:700;color:${incoming ? 'var(--green)' : 'var(--text)'}">
+          ${incoming ? '+' : '-'}$${Number(tx.amount).toLocaleString('es-ES')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 // ---- APP: AJUSTES ----------------------------------------------------------------------------------
 
 function renderSettings() {
@@ -1162,6 +1519,124 @@ function bindEvents() {
     };
   });
 
+  // Anuncios
+  $('btnNewAd').onclick = () => {
+    $('adTitle').value = '';
+    $('adPrice').value = '';
+    $('adDesc').value = '';
+    showAdsPane('adFormPane');
+  };
+  $('btnAdCancel').onclick = () => showAdsPane('adsListPane');
+  $('btnAdSubmit').onclick = () => {
+    post('adCreate', {
+      category: $('adCategory').value,
+      title: $('adTitle').value,
+      price: Number($('adPrice').value) || 0,
+      description: $('adDesc').value,
+    });
+    showAdsPane('adsListPane');
+  };
+  document.querySelectorAll('[data-ad-cat]').forEach((b) => {
+    b.onclick = () => { state.adFilter = b.dataset.adCat; renderAds(); };
+  });
+
+  // Servicios
+  document.querySelectorAll('[data-svc-tab]').forEach((b) => {
+    b.onclick = () => { state.serviceTab = b.dataset.svcTab; renderServices(); };
+  });
+  document.querySelectorAll('[data-svc]').forEach((b) => {
+    b.onclick = () => { state.selectedService = b.dataset.svc; renderServices(); };
+  });
+  $('btnSendService').onclick = () => {
+    post('serviceAlert', { service: state.selectedService, message: $('svcMessage').value });
+    $('svcMessage').value = '';
+  };
+
+  // Mapas
+  $('btnToggleNewPlace').onclick = () => {
+    $('newPlaceBox').classList.toggle('hidden');
+    if (!$('newPlaceBox').classList.contains('hidden')) $('placeName').focus();
+  };
+  $('btnSavePlace').onclick = () => {
+    const name = ($('placeName').value || '').trim();
+    if (!name) return;
+    post('placeSaveCurrent', { name, category: $('placeCategory').value });
+    $('placeName').value = '';
+    $('newPlaceBox').classList.add('hidden');
+  };
+
+  // Radio FM
+  $('btnRadioToggle').onclick = () => {
+    if (state.radio.playing) stopRadio();
+    else playRadioStation(state.radio.station || RADIO_STATIONS[0]);
+  };
+  $('btnRadioStopTop').onclick = stopRadio;
+  $('radioVolume').oninput = (e) => {
+    state.radio.volume = Math.max(0, Math.min(1, Number(e.target.value) / 100));
+    $('radioAudio').volume = state.account.silent ? 0 : state.radio.volume;
+    $('radioVolPct').textContent = `${Math.round(state.radio.volume * 100)}%`;
+  };
+  $('btnRadioCustomPlay').onclick = () => {
+    const url = ($('radioCustomUrl').value || '').trim();
+    if (!/^https?:\/\//i.test(url)) {
+      showIslandToast('URL inválida', 'Debe empezar con https://', 'error');
+      return;
+    }
+    $('radioCustomUrl').value = '';
+    playRadioStation({ id: 'custom', name: 'Emisora personalizada', genre: url.slice(0, 32), url });
+  };
+
+  // Alarmas y Temporizador
+  document.querySelectorAll('[data-timer-sec]').forEach((b) => {
+    b.onclick = () => {
+      state.timer.remainingMs = Number(b.dataset.timerSec) * 1000;
+      state.timer.running = true;
+      state.timer.lastTick = performance.now();
+      renderTimer();
+      renderDynamicIsland();
+    };
+  });
+  $('btnTimerToggle').onclick = () => {
+    if (state.timer.remainingMs <= 0) state.timer.remainingMs = 60000;
+    state.timer.running = !state.timer.running;
+    if (state.timer.running) state.timer.lastTick = performance.now();
+    renderTimer();
+    renderDynamicIsland();
+  };
+  $('btnTimerReset').onclick = () => {
+    state.timer.running = false;
+    state.timer.remainingMs = 0;
+    renderTimer();
+    renderDynamicIsland();
+  };
+  $('btnAddAlarm').onclick = () => {
+    const h = Math.floor(Number($('alarmHour').value));
+    const m = Math.floor(Number($('alarmMin').value));
+    if (isNaN(h) || h < 0 || h > 23 || isNaN(m) || m < 0 || m > 59) {
+      showIslandToast('Hora inválida', 'Usa formato 00-23 y 00-59', 'error');
+      return;
+    }
+    state.alarms.push({ hour: h, minute: m, label: ($('alarmLabel').value || '').trim() || 'Alarma', enabled: true });
+    $('alarmLabel').value = '';
+    saveAlarms();
+    renderAlarms();
+    showIslandToast('Alarma guardada', `${pad(h)}:${pad(m)} (hora del juego)`, 'success');
+  };
+
+  // Cartera / Apple Pay
+  $('btnPaySend').onclick = () => {
+    const to = normalizeNumber($('payTo').value);
+    const amount = Math.floor(Number($('payAmount').value) || 0);
+    const note = ($('payNote').value || '').trim();
+    if (!to || amount <= 0) {
+      showIslandToast('Datos inválidos', 'Revisa el número y la cantidad', 'error');
+      return;
+    }
+    post('walletTransfer', { to, amount, note });
+    $('payAmount').value = '';
+    $('payNote').value = '';
+  };
+
   // Ajustes
   document.querySelectorAll('#finishSwatches .swatch').forEach((s) => {
     s.onclick = () => saveSettings({ finish: s.dataset.finish });
@@ -1210,6 +1685,19 @@ setInterval(() => {
     if (state.currentApp === 'weather') renderStopwatch();
     if (!state.call && !state.toast) renderDynamicIsland();
   }
+  if (state.timer.running) {
+    const now = performance.now();
+    state.timer.remainingMs = Math.max(0, state.timer.remainingMs - (now - state.timer.lastTick));
+    state.timer.lastTick = now;
+    if (state.currentApp === 'alarms') renderTimer();
+    if (state.timer.remainingMs <= 0) {
+      state.timer.running = false;
+      if (state.currentApp === 'alarms') renderTimer();
+      triggerAlarmSound('⏳ Temporizador finalizado', 'El tiempo ha terminado');
+    } else if (!state.call && !state.toast) {
+      renderDynamicIsland();
+    }
+  }
   if (state.call && state.call.mode === 'active') {
     if (!state.call.minimized) renderCallOverlay();
     renderDynamicIsland();
@@ -1249,6 +1737,11 @@ window.addEventListener('message', (e) => {
         state.messages = m.data.messages || [];
         state.notes = m.data.notes || [];
         state.youtubeSaved = m.data.youtube || [];
+        state.ads = m.data.ads || [];
+        state.places = m.data.places || [];
+        state.alerts = m.data.alerts || [];
+        if (m.data.canDispatch !== undefined) state.canDispatch = !!m.data.canDispatch;
+        if (m.data.wallet) state.wallet = m.data.wallet;
         applyAccountUI();
         if (state.currentApp === 'phone') renderPhoneApp();
         if (state.currentApp === 'contacts') renderContacts();
@@ -1257,6 +1750,10 @@ window.addEventListener('message', (e) => {
         }
         if (state.currentApp === 'notes') renderNotes();
         if (state.currentApp === 'youtube') renderYoutube();
+        if (state.currentApp === 'ads') renderAds();
+        if (state.currentApp === 'services') renderServices();
+        if (state.currentApp === 'maps') renderPlaces();
+        if (state.currentApp === 'wallet') renderWallet();
         if (state.currentApp === 'settings') renderSettings();
       }
       break;
@@ -1286,6 +1783,36 @@ window.addEventListener('message', (e) => {
     case 'youtube':
       state.youtubeSaved = m.videos || [];
       if (state.currentApp === 'youtube') renderYoutube();
+      break;
+
+    case 'ads':
+      state.ads = m.ads || [];
+      if (state.currentApp === 'ads') renderAds();
+      break;
+
+    case 'places':
+      state.places = m.places || [];
+      if (state.currentApp === 'maps') renderPlaces();
+      break;
+
+    case 'alerts':
+      state.alerts = m.alerts || [];
+      if (state.currentApp === 'services') renderServices();
+      break;
+
+    case 'serviceIncoming':
+      if (m.alert) {
+        playSmsSound();
+        const title = `🚨 ${m.alert.serviceLabel}`;
+        const sub = `${m.alert.callerName}: ${m.alert.message}`;
+        if (state.open) showIslandToast(title, sub, 'error');
+        else renderExternalIsland({ title, body: sub });
+      }
+      break;
+
+    case 'wallet':
+      if (m.wallet) state.wallet = m.wallet;
+      if (state.currentApp === 'wallet') renderWallet();
       break;
 
     case 'settings':
@@ -1358,6 +1885,7 @@ window.addEventListener('message', (e) => {
     case 'callConnected':
       stopRingLoop();
       if (state.youtubePlaying) stopYoutubeVideo();
+      if (state.radio.playing) stopRadio();
       state.call = {
         callId: m.call.callId,
         mode: 'active',
@@ -1391,12 +1919,16 @@ window.addEventListener('message', (e) => {
 
 // ---- Arranque --------------------------------------------------------------------------------------
 
+loadAlarms();
 buildKeypad();
 buildCalculator();
 bindEvents();
 applyAccountUI();
 renderTelemetry();
 renderStopwatch();
+renderRadio();
+renderTimer();
+renderAlarms();
 
 // Modo vista previa en navegador (fuera de VI:MP)
 if (typeof GetParentResourceName !== 'function') {

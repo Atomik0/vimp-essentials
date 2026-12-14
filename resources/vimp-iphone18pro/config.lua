@@ -20,3 +20,13 @@ Config.MaxContacts = 200
 Config.MaxCallHistory = 60
 Config.MaxMessages = 200
 Config.MaxNotes = 50
+Config.MaxAds = 60
+Config.MaxPlaces = 80
+Config.MaxTransactions = 60
+
+-- Cartera / Apple Pay: saldo inicial para cuentas nuevas (sobreescribible con `set vimp_phone_starting_balance 5000`)
+Config.StartingBalance = 5000
+
+-- Servicios / Emergencias: si es true, todos pueden ver el tablón de alertas (útil sin roles configurados);
+-- si es false, solo quienes tengan ACE `vimp.phone.dispatch` o `group.admin`.
+Config.ServicesOpenDispatch = true
