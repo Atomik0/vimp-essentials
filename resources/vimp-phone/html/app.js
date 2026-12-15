@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-const RES = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'vimp-iphone18pro';
+const RES = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'vimp-phone';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pad = (n) => String(n).padStart(2, '0');
@@ -188,7 +188,7 @@ function normalizeNumber(raw) {
   return String(raw || '').trim();
 }
 
-// ---- Isla Dinámica (interna y externa) -------------------------------------------------------------
+// ---- Isla de notificaciones (interna y externa) -------------------------------------------------------------
 
 let toastTimer = null;
 let extSmsTimer = null;
@@ -768,7 +768,7 @@ function renderChatMessages() {
     } else if (ytId) {
       inner = `<div>${esc(m.body)}</div>
         <div class="gps-card" data-open-yt="${esc(ytId)}">
-          <span>▶ Video de YouTube</span><span>Ver ›</span>
+          <span>▶ Video</span><span>Ver ›</span>
         </div>`;
     }
     return `<div class="bubble ${me ? 'me' : 'them'}">${inner}<div class="bubble-time">${esc(formatRelTime(m.created_at))}</div></div>`;
@@ -819,7 +819,7 @@ function renderNotes() {
   });
 }
 
-// ---- APP: YOUTUBE ----------------------------------------------------------------------------------
+// ---- APP: VIDEOS -----------------------------------------------------------------------------------
 
 const YT_FEATURED = [
   { videoId: 'QdBZY2fkU-0', title: 'Grand Theft Auto VI — Trailer 1', channel: 'Rockstar Games' },
@@ -1425,7 +1425,7 @@ function bindEvents() {
     playRadioStation({ id: 'custom', name: 'Emisora personalizada', genre: url.slice(0, 32), url });
   };
 
-  // Cartera / Apple Pay
+  // Cartera (VI:MP Pay)
   $('btnPaySend').onclick = () => {
     const to = normalizeNumber($('payTo').value);
     const amount = Math.floor(Number($('payAmount').value) || 0);
@@ -1739,7 +1739,7 @@ if (typeof GetParentResourceName !== 'function') {
   state.account.number = '555-8421';
   state.account.ownerName = 'Vista Previa';
   state.contacts = [
-    { id: 1, name: 'Carlos Méndez', number: '555-2048', favorite: true, notes: 'Taller Los Santos', color: '#0A84FF' },
+    { id: 1, name: 'Carlos Méndez', number: '555-2048', favorite: true, notes: 'Taller del puerto', color: '#0A84FF' },
     { id: 2, name: 'Elena Vargas', number: '555-9130', favorite: false, notes: '', color: '#BF5AF2' },
   ];
   applyAccountUI();

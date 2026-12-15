@@ -5,6 +5,6 @@ lua54 'yes'
 name 'vimp-guard'
 author 'Atomik0'
 description 'Protections for a VI:MP server: connection floods, names, chat spam and ads, teleports, hits; strikes, kicks and bans'
-version '1.0.0'
+version '1.0.1'
 
 server_scripts { 'config.lua', 'server.lua' }

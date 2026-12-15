@@ -1,0 +1,62 @@
+{
+  "name": "vimp-phone",
+  "title": "VI:MP Phone",
+  "version": "1.3.0",
+  "kind": "server",
+  "summary": "Un teléfono para tu servidor: llamadas con voz, contactos, mensajes, videos, radio, anuncios, emergencias, GPS, cartera y notas.",
+  "authors": [
+    "Atomik0"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-phone",
+  "minVimp": "0.2.9",
+  "dependencies": [
+    "oxmysql"
+  ],
+  "convars": [
+    {
+      "name": "vimp_phone_key",
+      "default": "M",
+      "description": "Tecla por defecto para abrir/cerrar el teléfono"
+    },
+    {
+      "name": "vimp_phone_prefix",
+      "default": "555",
+      "description": "Prefijo de 3 dígitos para los números de teléfono generados"
+    },
+    {
+      "name": "vimp_phone_ring_timeout",
+      "default": "30",
+      "description": "Segundos máximos que suena una llamada antes de marcarse como perdida"
+    },
+    {
+      "name": "vimp_phone_starting_balance",
+      "default": "5000",
+      "description": "Saldo inicial de la cartera (VI:MP Pay) para cuentas nuevas"
+    },
+    {
+      "name": "vimp_phone_voice_range",
+      "default": "15",
+      "description": "Metros a los que te oyen los jugadores cercanos durante una llamada"
+    },
+    {
+      "name": "vimp_phone_ptt_key",
+      "default": "N",
+      "description": "Tecla para hablar con el teléfono abierto (la misma que voice_key de vimp.ini)"
+    }
+  ],
+  "tags": [
+    "phone",
+    "nui",
+    "voice",
+    "roleplay"
+  ],
+  "cover": "media/cover.webp",
+  "screenshots": [
+    "media/shot-1.webp",
+    "media/shot-2.webp",
+    "media/shot-3.webp",
+    "media/shot-4.webp",
+    "media/shot-5.webp"
+  ]
+}

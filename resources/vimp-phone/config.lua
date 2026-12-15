@@ -1,6 +1,6 @@
 Config = {}
 
--- Tecla por defecto para abrir/cerrar el iPhone (se puede sobreescribir con `setr vimp_phone_key M` en server.cfg)
+-- Tecla por defecto para abrir/cerrar el teléfono (se puede sobreescribir con `setr vimp_phone_key M` en server.cfg)
 Config.DefaultKey = 'M'
 
 -- Comando de chat/consola para abrir el teléfono
@@ -32,7 +32,7 @@ Config.MaxAds = 60
 Config.MaxPlaces = 80
 Config.MaxTransactions = 60
 
--- Cartera / Apple Pay: activa o desactiva la app de Cartera (por si el servidor usa otro sistema de economía)
+-- Cartera (VI:MP Pay): activa o desactiva la app de Cartera (por si el servidor usa otro sistema de economía)
 Config.EnableWallet = true
 -- Saldo inicial para cuentas nuevas (sobreescribible con `set vimp_phone_starting_balance 5000`)
 Config.StartingBalance = 5000

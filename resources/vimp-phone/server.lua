@@ -1,4 +1,4 @@
--- vimp-iphone18pro (server)
+-- vimp-phone (server)
 -- Persistencia en SQLite mediante @oxmysql/lib/MySQL.lua (vimp.db)
 -- Gestión de números de teléfono únicos, contactos, llamadas con voz, mensajes SMS, notas y ajustes.
 
@@ -220,7 +220,7 @@ local function initDatabase()
     ]])
 
     dbReady = true
-    print('^2[vimp-iphone18pro] Tablas de base de datos listas (oxmysql/SQLite).^7')
+    print('^2[vimp-phone] Tablas de base de datos listas (oxmysql/SQLite).^7')
 end
 
 MySQL.ready(function()
@@ -268,7 +268,7 @@ local function ensureAccount(src)
             dark_mode = 1,
             created_at = ts,
         }
-        print(('^3[vimp-iphone18pro] Nuevo número asignado a %s (%s): %s^7'):format(playerName, identifier, newNumber))
+        print(('^3[vimp-phone] Nuevo número asignado a %s (%s): %s^7'):format(playerName, identifier, newNumber))
     elseif row.owner_name ~= playerName and playerName ~= '' then
         row.owner_name = playerName
         MySQL.update.await('UPDATE vimp_phone_accounts SET owner_name = ? WHERE identifier = ?', { playerName, identifier })
@@ -862,7 +862,7 @@ RegisterNetEvent('vimp-phone:youtubeSave', function(data)
     end
 
     TriggerClientEvent('vimp-phone:youtubeUpdated', src, fetchYoutube(acc.phone_number))
-    TriggerClientEvent('vimp-phone:toast', src, 'Guardado en YouTube: ' .. title, 'success')
+    TriggerClientEvent('vimp-phone:toast', src, 'Guardado en Videos: ' .. title, 'success')
 end)
 
 RegisterNetEvent('vimp-phone:youtubeDelete', function(itemId)
@@ -1017,7 +1017,7 @@ RegisterNetEvent('vimp-phone:serviceResolve', function(alertId)
     end
 end)
 
--- ---- Cartera / Apple Pay ---------------------------------------------------------------------------
+-- ---- Cartera (VI:MP Pay) -----------------------------------------------------------------------------
 
 local function pushWallet(src, phoneNumber)
     TriggerClientEvent('vimp-phone:walletUpdated', src, {

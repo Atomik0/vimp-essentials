@@ -2,9 +2,9 @@ fx_version 'cerulean'
 game 'gta5'
 lua54 'yes'
 
-name 'vimp-iphone18pro'
-description 'iPhone 18 Pro con Isla Dinámica, contactos, llamadas con voz, SMS, YouTube, Radio FM, anuncios, servicios, mapas GPS, cartera y notas'
-version '1.2.1'
+name 'vimp-phone'
+description 'VI:MP Phone: contactos, llamadas con voz, mensajes, videos, radio FM, anuncios, servicios, mapas GPS, cartera y notas'
+version '1.3.0'
 
 dependency 'oxmysql'
 

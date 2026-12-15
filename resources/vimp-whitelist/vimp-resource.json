@@ -1,12 +1,19 @@
 {
   "name": "vimp-whitelist",
   "title": "Whitelist",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "server",
   "summary": "Only listed players may join: staff add them by id or license, and see who was turned away.",
-  "authors": ["Atomik0"],
+  "authors": [
+    "Atomik0"
+  ],
   "license": "MIT",
   "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-whitelist",
   "minVimp": "0.2.9",
-  "tags": ["admin", "roleplay", "whitelist"]
+  "tags": [
+    "admin",
+    "roleplay",
+    "whitelist"
+  ],
+  "cover": "media/cover.webp"
 }

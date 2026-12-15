@@ -5,7 +5,7 @@ lua54 'yes'
 name 'vimp-death'
 author 'Atomik0'
 description 'A death screen with a countdown, then back at the nearest hospital; /revive for staff'
-version '1.0.1'
+version '1.0.2'
 
 shared_scripts { 'config.lua', 'hospitals.lua' }
 client_script 'client.lua'
