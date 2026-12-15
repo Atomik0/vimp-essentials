@@ -1,5 +1,5 @@
 -- vimp-iphone18pro (client)
--- Puente NUI del iPhone 18 Pro, integración nativa de voz VI:MP (y pma-voice) y telemetría local.
+-- Puente NUI del iPhone 18 Pro, voz de llamadas con la voz propia de VI:MP (o pma-voice) y telemetría local.
 
 local PHONE_KEY = GetConvar('vimp_phone_key', Config.DefaultKey or 'M')
 local phoneOpen = false
@@ -13,10 +13,61 @@ local activeVoice = {
     speaker = false,
 }
 
--- ---- voz nativa VI:MP / pma-voice ------------------------------------------------------------------
+-- ---- call voice -------------------------------------------------------------------------------------
+-- Calls use VI:MP's own voice: the same microphone and connection as proximity chat, nothing else to
+-- install. While a call is connected our voice goes two ways at once: to the other caller, wherever they
+-- are (heard flat, as a phone), and to the players near us, as without a call. With pma-voice running,
+-- its call channel is used instead and pma-voice keeps everything else.
+--
+-- Why calls were silent before: the phone takes the keyboard (SetNuiFocus) while it is open, and the
+-- game does not read the push-to-talk key while a page has the keyboard. The page now passes that key
+-- on (pttDown / pttUp below), and VI:MP's script push-to-talk (control 249) talks for it.
+
+local CALL_TARGET = 1
+local VOICE_RANGE = tonumber(GetConvar('vimp_phone_voice_range', tostring(Config.VoiceRange or 15))) or 15
+local PTT_KEY = GetConvar('vimp_phone_ptt_key', Config.PushToTalkKey or 'N')
+local CALL_VOLUME = 0.95
+local SPEAKER_VOLUME = 1.35
+
+local pttHeld = false
+local touchedVoice = false  -- we only hand VI:MP's voice back to proximity if we ever took it
 
 local function hasPmaVoice()
     return type(GetResourceState) == 'function' and GetResourceState('pma-voice') == 'started'
+end
+
+local function call(fn, ...)
+    if type(fn) == 'function' then pcall(fn, ...) end
+end
+
+-- Players near us (server ids), so a call does not cut us off from them.
+local function nearbyServerIds()
+    local ids = {}
+    local me = PlayerPedId()
+    if not me or me == 0 then return ids end
+    local here = GetEntityCoords(me)
+    for _, p in ipairs(GetActivePlayers()) do
+        if p ~= PlayerId() then
+            local ped = GetPlayerPed(p)
+            if ped and ped ~= 0 and DoesEntityExist(ped) and #(GetEntityCoords(ped) - here) <= VOICE_RANGE then
+                ids[#ids + 1] = GetPlayerServerId(p)
+            end
+        end
+    end
+    return ids
+end
+
+-- Who our voice goes to: the other caller and the players near us.
+local function refreshCallTarget()
+    call(MumbleClearVoiceTargetPlayers, CALL_TARGET)
+    if activeVoice.peerServerId > 0 then
+        call(MumbleAddVoiceTargetPlayerByServerId, CALL_TARGET, activeVoice.peerServerId)
+    end
+    for _, id in ipairs(nearbyServerIds()) do
+        if id ~= activeVoice.peerServerId then
+            call(MumbleAddVoiceTargetPlayerByServerId, CALL_TARGET, id)
+        end
+    end
 end
 
 local function joinCallVoice(channel, peerServerId)
@@ -31,31 +82,28 @@ local function joinCallVoice(channel, peerServerId)
         return
     end
 
-    pcall(function()
-        if activeVoice.channel > 0 and type(MumbleAddVoiceChannelListen) == 'function' then
-            MumbleAddVoiceChannelListen(activeVoice.channel)
-        end
-        if type(MumbleClearVoiceTargetPlayers) == 'function' then
-            MumbleClearVoiceTargetPlayers(1)
-        end
-        if activeVoice.peerServerId > 0 and type(MumbleAddVoiceTargetPlayerByServerId) == 'function' then
-            MumbleAddVoiceTargetPlayerByServerId(1, activeVoice.peerServerId)
-            if type(MumbleSetVoiceTarget) == 'function' then
-                MumbleSetVoiceTarget(1)
-            end
-        end
-        if activeVoice.peerServerId > 0 and type(MumbleSetVolumeOverrideByServerId) == 'function' then
-            MumbleSetVolumeOverrideByServerId(activeVoice.peerServerId, 0.95)
-        end
-        if type(MumbleSetActive) == 'function' then
-            MumbleSetActive(true)
+    touchedVoice = true
+    call(MumbleSetTalkerProximity, VOICE_RANGE)
+    call(MumbleClearVoiceTarget, CALL_TARGET)
+    refreshCallTarget()
+    call(MumbleSetVoiceTarget, CALL_TARGET)
+    if activeVoice.peerServerId > 0 then
+        call(MumbleSetVolumeOverrideByServerId, activeVoice.peerServerId, CALL_VOLUME)
+    end
+    call(MumbleSetActive, true)
+
+    -- Players walk in and out of range during a call: keep the list current.
+    CreateThread(function()
+        while activeVoice.active do
+            Wait(500)
+            if activeVoice.active then refreshCallTarget() end
         end
     end)
 end
 
 local function leaveCallVoice()
+    pttHeld = false
     if not activeVoice.active then return end
-    local oldChannel = activeVoice.channel
     local oldPeer = activeVoice.peerServerId
 
     activeVoice.active = false
@@ -68,49 +116,50 @@ local function leaveCallVoice()
         pcall(function() exports['pma-voice']:setCallChannel(0) end)
         return
     end
+    if not touchedVoice then return end
 
-    pcall(function()
-        if oldChannel > 0 and type(MumbleRemoveVoiceChannelListen) == 'function' then
-            MumbleRemoveVoiceChannelListen(oldChannel)
-        end
-        if type(MumbleClearVoiceTargetPlayers) == 'function' then
-            MumbleClearVoiceTargetPlayers(1)
-        end
-        if type(MumbleClearVoiceTarget) == 'function' then
-            MumbleClearVoiceTarget(1)
-        end
-        if type(MumbleSetVoiceTarget) == 'function' then
-            MumbleSetVoiceTarget(0)
-        end
-        if oldPeer > 0 and type(MumbleSetVolumeOverrideByServerId) == 'function' then
-            MumbleSetVolumeOverrideByServerId(oldPeer, -1.0)
-        end
-        if type(MumbleSetActive) == 'function' then
-            MumbleSetActive(true)
-        end
-    end)
+    -- Back to plain proximity chat, at the range we were heard at before the call.
+    call(MumbleSetVoiceTarget, 0)
+    call(MumbleClearVoiceTarget, CALL_TARGET)
+    call(MumbleSetTalkerProximity, VOICE_RANGE)
+    if oldPeer > 0 then
+        call(MumbleSetVolumeOverrideByServerId, oldPeer, -1.0)
+    end
+    call(MumbleSetActive, true)
 end
 
 local function setCallMute(muted)
     activeVoice.muted = muted and true or false
     if not activeVoice.active then return end
-    pcall(function()
-        if type(MumbleSetActive) == 'function' then
-            MumbleSetActive(not activeVoice.muted)
-        end
-    end)
+    if activeVoice.muted then pttHeld = false end
+    if hasPmaVoice() then return end
+    call(MumbleSetActive, not activeVoice.muted)
 end
 
 local function setCallSpeaker(speaker)
     activeVoice.speaker = speaker and true or false
-    if not activeVoice.active or activeVoice.peerServerId <= 0 then return end
-    if hasPmaVoice() then return end
-    pcall(function()
-        if type(MumbleSetVolumeOverrideByServerId) == 'function' then
-            MumbleSetVolumeOverrideByServerId(activeVoice.peerServerId, activeVoice.speaker and 1.35 or 0.95)
-        end
-    end)
+    if not activeVoice.active or activeVoice.peerServerId <= 0 or hasPmaVoice() then return end
+    call(MumbleSetVolumeOverrideByServerId, activeVoice.peerServerId, activeVoice.speaker and SPEAKER_VOLUME or CALL_VOLUME)
 end
+
+-- Push-to-talk while the phone has the keyboard: the page tells us the key is held.
+RegisterNUICallback('pttDown', function(_, cb)
+    if activeVoice.active and not activeVoice.muted and not pttHeld then
+        pttHeld = true
+        CreateThread(function()
+            while pttHeld and activeVoice.active do
+                SetControlNormal(0, 249, 1.0)
+                Wait(50)
+            end
+        end)
+    end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('pttUp', function(_, cb)
+    pttHeld = false
+    cb({ ok = true })
+end)
 
 -- ---- utilidades del juego --------------------------------------------------------------------------
 
@@ -169,6 +218,7 @@ local function getGameTelemetry()
         inVehicle = inVehicle,
         health = health,
         keyHint = PHONE_KEY,
+        pttKey = PTT_KEY,
     }
 end
 
@@ -176,6 +226,7 @@ end
 
 local function setPhoneOpen(state)
     phoneOpen = state and true or false
+    if not phoneOpen then pttHeld = false end
     if phoneOpen then
         TriggerServerEvent('vimp-phone:requestSync')
     end

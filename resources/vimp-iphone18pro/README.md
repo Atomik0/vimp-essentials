@@ -38,7 +38,22 @@ setr vimp_phone_key M                # Tecla para abrir/cerrar el teléfono (por
 set vimp_phone_prefix 555            # Prefijo numérico (por defecto: 555)
 set vimp_phone_ring_timeout 30       # Segundos antes de marcar una llamada como perdida
 set vimp_phone_starting_balance 5000 # Saldo inicial en Cartera para cuentas nuevas
+setr vimp_phone_voice_range 15       # Metros a los que te oyen los cercanos durante una llamada (por defecto: 15)
+setr vimp_phone_ptt_key N            # Tecla para hablar con el teléfono abierto (por defecto: N)
 ```
+
+## Voz de las llamadas
+
+Las llamadas usan la voz propia de VI:MP: el mismo micrófono y la misma conexión que el chat de proximidad, sin
+instalar nada más. Mientras dura una llamada, tu voz va a dos lugares a la vez:
+
+- al otro jugador de la llamada, esté donde esté, que te oye plano, como por teléfono (más fuerte con **Altavoz**);
+- a los jugadores que tienes cerca, igual que sin llamada.
+
+Se habla con la tecla de siempre (`voice_key` de `vimp.ini`, N por defecto), también con el teléfono abierto. Si un
+jugador cambió esa tecla o `voice_range`, el servidor puede igualarlas con `vimp_phone_ptt_key` y
+`vimp_phone_voice_range`. **Silenciar** corta el micrófono durante la llamada. Con `pma-voice` en marcha, el teléfono
+usa su canal de llamadas en su lugar.
 
 ## Exports de servidor
 

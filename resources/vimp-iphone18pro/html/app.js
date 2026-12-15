@@ -1453,6 +1453,32 @@ function bindEvents() {
     if (!state.account.silent) playRingtoneOnce(e.target.value);
   };
 
+  // Push-to-talk during a call. While the phone is open it has the keyboard, so the game never sees the
+  // push-to-talk key: pass it on to client.lua, which talks through VI:MP's voice (control 249).
+  const pttMatches = (e) => {
+    const want = String(state.telemetry.pttKey || 'N').toUpperCase();
+    const got = String(e.key || '').toUpperCase();
+    if (want === 'CAPSLOCK') return got === 'CAPSLOCK';
+    if (want === 'LALT' || want === 'ALT') return got === 'ALT';
+    return got === want;
+  };
+  let pttDown = false;
+  const pttRelease = () => {
+    if (!pttDown) return;
+    pttDown = false;
+    post('pttUp');
+  };
+  window.addEventListener('keydown', (e) => {
+    if (!state.open || !state.call || state.call.mode !== 'active' || state.call.muted) return;
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (!pttMatches(e) || pttDown) return;
+    pttDown = true;
+    post('pttDown');
+  });
+  window.addEventListener('keyup', (e) => { if (pttMatches(e)) pttRelease(); });
+  window.addEventListener('blur', pttRelease);
+
   // Cerrar con Escape y marcado con teclado físico en el Teclado numérico
   window.addEventListener('keydown', (e) => {
     if (!state.open) return;

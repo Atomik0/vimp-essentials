@@ -15,6 +15,14 @@ Config.RingTimeoutSeconds = 30
 -- Canal base de voz Mumble para llamadas telefónicas (cuando no se usa pma-voice)
 Config.VoiceChannelBase = 10000
 
+-- Voz de las llamadas (voz propia de VI:MP, sin instalar nada más):
+-- metros a los que te oyen los jugadores cercanos durante una llamada, como en el chat de proximidad
+-- (sobreescribible con `setr vimp_phone_voice_range 15`; usa el mismo valor que `voice_range` de vimp.ini)
+Config.VoiceRange = 15
+-- tecla para hablar mientras el teléfono está abierto (sobreescribible con `setr vimp_phone_ptt_key N`;
+-- usa la misma que `voice_key` de vimp.ini)
+Config.PushToTalkKey = 'N'
+
 -- Máximo de registros cargados por sección
 Config.MaxContacts = 200
 Config.MaxCallHistory = 60
