@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>iPhone 18 Pro — VI:MP</title>
+  <title>VI:MP Phone</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Mini Isla Dinámica flotante cuando el teléfono está cerrado (llamada entrante/activa o SMS) -->
+  <!-- Mini isla flotante cuando el teléfono está cerrado (llamada entrante/activa o SMS) -->
   <div id="externalIsland" class="ext-island hidden">
     <div class="ext-island-icon" id="extIslandIcon"></div>
     <div class="ext-island-body">
@@ -19,7 +19,7 @@
     </div>
   </div>
 
-  <!-- Contenedor principal del iPhone 18 Pro -->
+  <!-- Contenedor principal del VI:MP Phone -->
   <div id="phoneStage" class="phone-stage hidden">
     <div id="iphone" class="iphone finish-desert dark-mode">
       <!-- Botones físicos laterales -->
@@ -46,7 +46,7 @@
           </div>
         </div>
 
-        <!-- ISLA DINÁMICA (Dynamic Island) -->
+        <!-- ISLA (notificaciones en la parte superior) -->
         <div id="dynamicIsland" class="dynamic-island di-idle">
           <div class="di-camera"></div>
           <div id="diContent" class="di-content"></div>
@@ -56,12 +56,12 @@
         <div id="view-home" class="view active">
           <div class="home-widgets">
             <div class="widget widget-number" id="widgetMyNumber" title="Copiar mi número">
-              <div class="widget-label">MI IPHONE 18 PRO</div>
+              <div class="widget-label">MI VI:MP PHONE</div>
               <div class="widget-big" id="homePhoneNumber">555-0000</div>
               <div class="widget-sub" id="homeOwnerName">Conectando...</div>
             </div>
             <div class="widget widget-world" id="widgetWorld">
-              <div class="widget-label">LOS SANTOS · GPS</div>
+              <div class="widget-label">UBICACIÓN · GPS</div>
               <div class="widget-world-row">
                 <span class="widget-temp" id="homeClockBig">12:00</span>
                 <span class="widget-badge" id="homeHeading">N 0°</span>
@@ -73,9 +73,9 @@
           <div class="app-grid">
             <button class="app-tile" data-open="youtube">
               <div class="app-icon ic-youtube">
-                <svg viewBox="0 0 24 24"><path d="M21.8 8.001a2.75 2.75 0 00-1.94-1.946C18.15 5.6 12 5.6 12 5.6s-6.15 0-7.86.455A2.75 2.75 0 002.2 8.001 28.9 28.9 0 001.75 12c0 1.37.15 2.73.45 3.999a2.75 2.75 0 001.94 1.946C5.85 18.4 12 18.4 12 18.4s6.15 0 7.86-.455a2.75 2.75 0 001.94-1.946c.3-1.269.45-2.629.45-3.999 0-1.37-.15-2.73-.45-3.999zM10 14.8V9.2L15 12l-5 2.8z"/></svg>
+                <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>
               </div>
-              <span>YouTube</span>
+              <span>Videos</span>
             </button>
 
             <button class="app-tile" data-open="radio">
@@ -283,7 +283,7 @@
             <div id="chatMessages" class="chat-messages scroll-area"></div>
             <div class="chat-composer">
               <button id="btnSendGps" class="gps-btn" title="Enviar mi ubicación GPS">📍</button>
-              <input id="chatInput" class="ios-input" type="text" maxlength="400" placeholder="iMessage..." />
+              <input id="chatInput" class="ios-input" type="text" maxlength="400" placeholder="Mensaje..." />
               <button id="btnChatSend" class="send-btn">↑</button>
             </div>
           </div>
@@ -314,12 +314,12 @@
           </div>
         </div>
 
-        <!-- APP: YOUTUBE -->
+        <!-- APP: VIDEOS -->
         <div id="view-youtube" class="view app-view">
           <div class="app-header row-between">
             <div class="yt-brand">
               <span class="yt-logo-badge">▶</span>
-              <h2>YouTube</h2>
+              <h2>Videos</h2>
             </div>
             <button id="btnYtStopTop" class="pill-btn hidden" title="Detener video">■ Detener</button>
           </div>
@@ -331,7 +331,7 @@
 
           <div id="ytPlayerWrap" class="yt-player-wrap hidden">
             <div class="yt-frame-box">
-              <iframe id="ytIframe" src="" title="YouTube" frameborder="0"
+              <iframe id="ytIframe" src="" title="Video" frameborder="0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                 allowfullscreen></iframe>
             </div>
@@ -488,13 +488,13 @@
             <h2>Cartera</h2>
           </div>
           <div class="scroll-area">
-            <div class="apple-card">
-              <div class="apple-card-top">
+            <div class="pay-card">
+              <div class="pay-card-top">
                 <span>VI:MP Pay</span>
                 <span>TITANIUM</span>
               </div>
-              <div class="apple-card-bal" id="walletBalance">$0</div>
-              <div class="apple-card-foot">
+              <div class="pay-card-bal" id="walletBalance">$0</div>
+              <div class="pay-card-foot">
                 <span id="walletOwner">Jugador</span>
                 <span id="walletNumber">555-0000</span>
               </div>
@@ -530,7 +530,7 @@
               </div>
               <div class="stat-row">
                 <span>Modelo</span>
-                <strong>iPhone 18 Pro</strong>
+                <strong>VI:MP Phone</strong>
               </div>
             </div>
 

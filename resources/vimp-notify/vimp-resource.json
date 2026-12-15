@@ -1,13 +1,23 @@
 {
   "name": "vimp-notify",
   "title": "Notifications",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "kind": "server",
   "summary": "Notifications on screen for players and other resources: an export, an event and /notify for staff.",
-  "authors": ["Atomik0"],
+  "authors": [
+    "Atomik0"
+  ],
   "license": "MIT",
   "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-notify",
   "minVimp": "0.2.9",
-  "tags": ["hud", "library", "ui"],
-  "convars": []
+  "tags": [
+    "hud",
+    "library",
+    "ui"
+  ],
+  "convars": [],
+  "cover": "media/cover.webp",
+  "screenshots": [
+    "media/shot-1.webp"
+  ]
 }

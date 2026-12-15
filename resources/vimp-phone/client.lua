@@ -1,5 +1,5 @@
--- vimp-iphone18pro (client)
--- Puente NUI del iPhone 18 Pro, voz de llamadas con la voz propia de VI:MP (o pma-voice) y telemetría local.
+-- vimp-phone (client)
+-- Puente NUI del VI:MP Phone, voz de llamadas con la voz propia de VI:MP (o pma-voice) y telemetría local.
 
 local PHONE_KEY = GetConvar('vimp_phone_key', Config.DefaultKey or 'M')
 local phoneOpen = false
@@ -241,7 +241,7 @@ RegisterCommand(Config.Command or 'phone', function()
     setPhoneOpen(not phoneOpen)
 end, false)
 
-RegisterKeyMapping(Config.Command or 'phone', 'Abrir / cerrar iPhone 18 Pro', 'keyboard', PHONE_KEY)
+RegisterKeyMapping(Config.Command or 'phone', 'Abrir / cerrar el VI:MP Phone', 'keyboard', PHONE_KEY)
 
 -- Sincronización inicial al cargar el recurso
 CreateThread(function()

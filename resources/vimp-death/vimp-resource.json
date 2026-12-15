@@ -1,12 +1,23 @@
 {
   "name": "vimp-death",
   "title": "Death and Respawn",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "kind": "server",
   "summary": "A death screen with a countdown, then back healed at the nearest hospital; /revive for staff.",
-  "authors": ["Atomik0"],
+  "authors": [
+    "Atomik0"
+  ],
   "license": "MIT",
   "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-death",
   "minVimp": "0.2.9",
-  "tags": ["roleplay", "death", "respawn", "admin"]
+  "tags": [
+    "roleplay",
+    "death",
+    "respawn",
+    "admin"
+  ],
+  "cover": "media/cover.webp",
+  "screenshots": [
+    "media/shot-1.webp"
+  ]
 }
