@@ -15,5 +15,12 @@
     "discord",
     "roleplay",
     "whitelist"
+  ],
+  "cover": "media/cover.webp",
+  "screenshots": [
+    "media/shot-1.webp",
+    "media/shot-2.webp",
+    "media/shot-3.webp",
+    "media/shot-4.webp"
   ]
 }
