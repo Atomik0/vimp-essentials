@@ -1,0 +1,19 @@
+{
+  "name": "vimp-discord",
+  "title": "Discord",
+  "version": "1.0.0",
+  "kind": "server",
+  "summary": "Discord roles become ACE groups, only your Discord's members may join if you want, and a log of who comes and goes.",
+  "authors": [
+    "Atomik0"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-discord",
+  "minVimp": "0.3.5-beta.5",
+  "tags": [
+    "admin",
+    "discord",
+    "roleplay",
+    "whitelist"
+  ]
+}
