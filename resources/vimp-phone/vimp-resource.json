@@ -1,9 +1,9 @@
 {
   "name": "vimp-phone",
   "title": "VI:MP Phone",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "kind": "server",
-  "summary": "Un teléfono para tu servidor: llamadas con voz, contactos, mensajes, videos, radio, anuncios, emergencias, GPS, cartera y notas.",
+  "summary": "Teléfono en la mano: llamadas con voz, contactos, mensajes, cámara y galería, videos, radio, anuncios, emergencias, GPS, cartera y notas.",
   "authors": [
     "Atomik0"
   ],
@@ -49,7 +49,8 @@
     "phone",
     "nui",
     "voice",
-    "roleplay"
+    "roleplay",
+    "camera"
   ],
   "cover": "media/cover.webp",
   "screenshots": [

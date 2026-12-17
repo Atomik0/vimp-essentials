@@ -392,6 +392,11 @@ function renderExternalIsland(smsPreview = null) {
 // ---- Navegación de Apps ----------------------------------------------------------------------------
 
 function openApp(appName) {
+  // The camera is the game's: the phone steps aside (client.lua cameraStart) and stays on its current screen.
+  if (appName === 'camera') {
+    post('cameraStart');
+    return;
+  }
   state.currentApp = appName;
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   const target = $(`view-${appName}`);
@@ -409,6 +414,11 @@ function openApp(appName) {
   if (appName === 'notes') {
     showNotesPane('notesListPane');
     renderNotes();
+  }
+  if (appName === 'gallery') {
+    showGalleryPane('galleryGridPane');
+    renderGallery();
+    post('photosGet');
   }
   if (appName === 'youtube') renderYoutube();
   if (appName === 'ads') { showAdsPane('adsListPane'); renderAds(); }
@@ -1309,6 +1319,12 @@ function bindEvents() {
     $('btnNoteDelete').classList.add('hidden');
     showNotesPane('noteEditorPane');
   };
+  $('btnPhotoBack').onclick = () => showGalleryPane('galleryGridPane');
+  $('btnPhotoDelete').onclick = () => {
+    if (galleryPhotoId) post('photoDelete', { id: galleryPhotoId });
+    galleryPhotoId = 0;
+    showGalleryPane('galleryGridPane');
+  };
   $('btnNoteBack').onclick = () => showNotesPane('notesListPane');
   $('btnNoteSave').onclick = () => {
     post('noteSave', {
@@ -1488,6 +1504,12 @@ function bindEvents() {
     }
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    // The key that opens the phone closes it too: while the phone has the keyboard the game does not see it.
+    if (!e.repeat && phoneKeyMatches(e)) {
+      e.preventDefault();
+      post('close');
+      return;
+    }
     if (state.currentApp === 'phone' && state.phoneTab === 'keypad' && !state.call) {
       if (/^[0-9*#]$/.test(e.key) && state.dial.length < 12) {
         playDtmf(e.key);
@@ -1500,6 +1522,75 @@ function bindEvents() {
         startCall(state.dial);
       }
     }
+  });
+}
+
+// The phone's key (client.lua's PHONE_KEY: a letter, a digit, F1-F24 or an arrow) against a key press.
+function phoneKeyMatches(e) {
+  const want = String(state.telemetry.keyHint || 'M').toUpperCase();
+  const got = String(e.key || '').toUpperCase();
+  const arrows = { UP: 'ARROWUP', DOWN: 'ARROWDOWN', LEFT: 'ARROWLEFT', RIGHT: 'ARROWRIGHT' };
+  return got === want || got === arrows[want];
+}
+
+// ---- La app Cámara --------------------------------------------------------------------------------
+
+let cameraNoteTimer = null;
+function cameraNote(text) {
+  const n = $('cameraNote');
+  n.textContent = text;
+  n.classList.remove('hidden');
+  clearTimeout(cameraNoteTimer);
+  cameraNoteTimer = setTimeout(() => n.classList.add('hidden'), 3500);
+}
+
+function cameraShot(canSave) {
+  const f = $('cameraFlash');
+  f.classList.add('on');
+  requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on')));
+  if (!canSave) cameraNote('Guardar la foto necesita un VI:MP más nuevo: actualiza el juego.');
+}
+
+// A picture came from the game (client.lua): a 240-pixel thumbnail is made of it here and both go to the server.
+function photoTaken(data) {
+  const img = new Image();
+  img.onload = () => {
+    const w = 240;
+    const h = Math.max(1, Math.round((img.height * w) / img.width));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    post('photoSave', { data, thumb: c.toDataURL('image/jpeg', 0.7) });
+    cameraNote('Foto guardada.');
+  };
+  img.onerror = () => cameraNote('No se pudo guardar la foto.');
+  img.src = data;
+}
+
+// ---- APP: GALERÍA ----------------------------------------------------------------------------------
+
+state.photos = [];
+let galleryPhotoId = 0;
+
+function showGalleryPane(id) {
+  ['galleryGridPane', 'galleryPhotoPane'].forEach((p) => $(p).classList.toggle('active', p === id));
+}
+
+function renderGallery() {
+  const grid = $('galleryGrid');
+  if (!state.photos.length) {
+    grid.innerHTML = '<div class="empty-state">No tienes fotos. Sácalas con la app Cámara (Enter).</div>';
+    return;
+  }
+  grid.innerHTML = state.photos.map((p) => `<img data-pid="${Number(p.id)}" src="${esc(p.thumb)}" alt="" />`).join('');
+  grid.querySelectorAll('[data-pid]').forEach((el) => {
+    el.onclick = () => {
+      galleryPhotoId = Number(el.dataset.pid);
+      $('galleryPhoto').src = el.src; // the thumbnail until the picture comes
+      showGalleryPane('galleryPhotoPane');
+      post('photoGet', { id: galleryPhotoId });
+    };
   });
 }
 
@@ -1534,7 +1625,39 @@ window.addEventListener('message', (e) => {
     case 'close':
       state.open = false;
       $('phoneStage').classList.add('hidden');
+      $('cameraHud').classList.add('hidden');
       renderExternalIsland();
+      break;
+
+    case 'cameraOn':
+      $('phoneStage').classList.add('hidden');
+      $('cameraHud').classList.remove('hidden');
+      break;
+
+    case 'cameraOff':
+      $('cameraHud').classList.add('hidden');
+      if (state.open) $('phoneStage').classList.remove('hidden');
+      break;
+
+    case 'cameraShot':
+      cameraShot(m.canSave);
+      break;
+
+    case 'cameraError':
+      cameraNote(m.text || 'No se pudo guardar la foto.');
+      break;
+
+    case 'photoTaken':
+      if (typeof m.data === 'string') photoTaken(m.data);
+      break;
+
+    case 'photos':
+      state.photos = Array.isArray(m.photos) ? m.photos : [];
+      if (state.currentApp === 'gallery') renderGallery();
+      break;
+
+    case 'photo':
+      if (Number(m.id) === galleryPhotoId && typeof m.data === 'string') $('galleryPhoto').src = m.data;
       break;
 
     case 'sync':
