@@ -22,8 +22,12 @@ Config.MinHealth = 100
 -- A player not seen for this many days is forgotten. 0: never.
 Config.ForgetAfterDays = 60
 
+-- The language of the message a player sees when they are put back: 'en', 'es', 'pt-BR', 'fr' or 'de'.
 Config.Lang = 'en'
 Config.Text = {
 	en = { back = 'Welcome back: you are where you left.' },
 	es = { back = 'Bienvenido de nuevo: estás donde lo dejaste.' },
+	['pt-BR'] = { back = 'Bem-vindo de volta: você está onde parou.' },
+	fr = { back = 'Bon retour : vous êtes là où vous étiez.' },
+	de = { back = 'Willkommen zurück: Du bist dort, wo du aufgehört hast.' },
 }

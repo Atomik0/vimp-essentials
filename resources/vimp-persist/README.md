@@ -31,7 +31,7 @@ database and survives server restarts.
 | `Config.RestoreAfterSeconds` | `6` | Seconds after the world is up before the player is put back |
 | `Config.MinHealth` | `100` | The least health a player comes back with |
 | `Config.ForgetAfterDays` | `60` | Days unseen before a player is forgotten; `0` never |
-| `Config.Lang` | `'en'` | `'en'` or `'es'` |
+| `Config.Lang` | `'en'` | The message's language: `'en'`, `'es'`, `'pt-BR'`, `'fr'` or `'de'` |
 
 ## For other resources (server)
 
