@@ -150,6 +150,16 @@ local function initDatabase()
     ]])
 
     MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS vimp_phone_photos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_number TEXT NOT NULL,
+            thumb TEXT NOT NULL,
+            data TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        )
+    ]])
+
+    MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS vimp_phone_youtube (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             owner_number TEXT NOT NULL,
@@ -800,6 +810,77 @@ RegisterNetEvent('vimp-phone:messagesMarkRead', function(peerNumber)
     ]], { peer, acc.phone_number })
 end)
 
+-- ---- fotos (app Cámara y Galería) -------------------------------------------------------------------
+-- A picture comes from the client's TakeVimpScreenshot as a JPEG data URI, with the thumbnail the page made of it.
+-- The list of thumbnails and each picture go back latent: they are too big for an ordinary event.
+
+local JPEG_PREFIX = 'data:image/jpeg;base64,'
+local MAX_PHOTO_CHARS = 1500000 -- about 1.1 MB of JPEG
+local MAX_THUMB_CHARS = 60000
+local lastPhotoAt = {}
+
+local function isJpeg(s, maxChars)
+    return type(s) == 'string' and #s > #JPEG_PREFIX and #s <= maxChars and s:sub(1, #JPEG_PREFIX) == JPEG_PREFIX
+        and not s:find('[^%w%+/=]', #JPEG_PREFIX + 1)
+end
+
+local function sendPhotos(src, ownerNumber)
+    local rows = MySQL.query.await([[
+        SELECT id, thumb, created_at FROM vimp_phone_photos WHERE owner_number = ? ORDER BY id DESC LIMIT ?
+    ]], { ownerNumber, Config.MaxPhotos or 30 }) or {}
+    TriggerLatentClientEvent('vimp-phone:photosUpdated', src, 200000, rows)
+end
+
+RegisterNetEvent('vimp-phone:photoSave', function(data, thumb)
+    local src = source
+    local acc = ensureAccount(src)
+    if not acc then return end
+    if not isJpeg(data, MAX_PHOTO_CHARS) or not isJpeg(thumb, MAX_THUMB_CHARS) then
+        TriggerClientEvent('vimp-phone:toast', src, 'La foto no es válida.', 'error')
+        return
+    end
+    local now = GetGameTimer()
+    if lastPhotoAt[src] and now - lastPhotoAt[src] < 1500 then return end
+    lastPhotoAt[src] = now
+
+    MySQL.insert.await([[
+        INSERT INTO vimp_phone_photos (owner_number, thumb, data, created_at) VALUES (?, ?, ?, ?)
+    ]], { acc.phone_number, thumb, data, nowSec() })
+    -- Only the newest Config.MaxPhotos are kept.
+    MySQL.update.await([[
+        DELETE FROM vimp_phone_photos WHERE owner_number = ? AND id NOT IN (
+            SELECT id FROM vimp_phone_photos WHERE owner_number = ? ORDER BY id DESC LIMIT ?
+        )
+    ]], { acc.phone_number, acc.phone_number, Config.MaxPhotos or 30 })
+    TriggerClientEvent('vimp-phone:toast', src, 'Foto guardada en la Galería.', 'success')
+    sendPhotos(src, acc.phone_number)
+end)
+
+RegisterNetEvent('vimp-phone:photosGet', function()
+    local src = source
+    local acc = ensureAccount(src)
+    if acc then sendPhotos(src, acc.phone_number) end
+end)
+
+RegisterNetEvent('vimp-phone:photoGet', function(photoId)
+    local src = source
+    local acc = ensureAccount(src)
+    local id = tonumber(photoId)
+    if not acc or not id then return end
+    local data = MySQL.scalar.await('SELECT data FROM vimp_phone_photos WHERE id = ? AND owner_number = ?',
+        { id, acc.phone_number })
+    if data then TriggerLatentClientEvent('vimp-phone:photo', src, 500000, id, data) end
+end)
+
+RegisterNetEvent('vimp-phone:photoDelete', function(photoId)
+    local src = source
+    local acc = ensureAccount(src)
+    local id = tonumber(photoId)
+    if not acc or not id then return end
+    MySQL.update.await('DELETE FROM vimp_phone_photos WHERE id = ? AND owner_number = ?', { id, acc.phone_number })
+    sendPhotos(src, acc.phone_number)
+end)
+
 -- ---- notas -----------------------------------------------------------------------------------------
 
 RegisterNetEvent('vimp-phone:noteSave', function(data)
@@ -1176,6 +1257,7 @@ AddEventHandler('playerDropped', function()
     end
     accountsBySrc[src] = nil
     transferring[src] = nil
+    lastPhotoAt[src] = nil
     if holdingBySrc[src] then
         holdingBySrc[src] = nil
         TriggerClientEvent('vimp-phone:peerHolding', -1, src, -1)

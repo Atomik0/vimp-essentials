@@ -415,6 +415,11 @@ function openApp(appName) {
     showNotesPane('notesListPane');
     renderNotes();
   }
+  if (appName === 'gallery') {
+    showGalleryPane('galleryGridPane');
+    renderGallery();
+    post('photosGet');
+  }
   if (appName === 'youtube') renderYoutube();
   if (appName === 'ads') { showAdsPane('adsListPane'); renderAds(); }
   if (appName === 'services') renderServices();
@@ -1314,6 +1319,12 @@ function bindEvents() {
     $('btnNoteDelete').classList.add('hidden');
     showNotesPane('noteEditorPane');
   };
+  $('btnPhotoBack').onclick = () => showGalleryPane('galleryGridPane');
+  $('btnPhotoDelete').onclick = () => {
+    if (galleryPhotoId) post('photoDelete', { id: galleryPhotoId });
+    galleryPhotoId = 0;
+    showGalleryPane('galleryGridPane');
+  };
   $('btnNoteBack').onclick = () => showNotesPane('notesListPane');
   $('btnNoteSave').onclick = () => {
     post('noteSave', {
@@ -1533,11 +1544,54 @@ function cameraNote(text) {
   cameraNoteTimer = setTimeout(() => n.classList.add('hidden'), 3500);
 }
 
-function cameraShot() {
+function cameraShot(canSave) {
   const f = $('cameraFlash');
   f.classList.add('on');
   requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on')));
-  cameraNote('Guardar la foto necesita un VI:MP que capture la pantalla: llegará en una próxima versión.');
+  if (!canSave) cameraNote('Guardar la foto necesita un VI:MP más nuevo: actualiza el juego.');
+}
+
+// A picture came from the game (client.lua): a 240-pixel thumbnail is made of it here and both go to the server.
+function photoTaken(data) {
+  const img = new Image();
+  img.onload = () => {
+    const w = 240;
+    const h = Math.max(1, Math.round((img.height * w) / img.width));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    post('photoSave', { data, thumb: c.toDataURL('image/jpeg', 0.7) });
+    cameraNote('Foto guardada.');
+  };
+  img.onerror = () => cameraNote('No se pudo guardar la foto.');
+  img.src = data;
+}
+
+// ---- APP: GALERÍA ----------------------------------------------------------------------------------
+
+state.photos = [];
+let galleryPhotoId = 0;
+
+function showGalleryPane(id) {
+  ['galleryGridPane', 'galleryPhotoPane'].forEach((p) => $(p).classList.toggle('active', p === id));
+}
+
+function renderGallery() {
+  const grid = $('galleryGrid');
+  if (!state.photos.length) {
+    grid.innerHTML = '<div class="empty-state">No tienes fotos. Sácalas con la app Cámara (Enter).</div>';
+    return;
+  }
+  grid.innerHTML = state.photos.map((p) => `<img data-pid="${Number(p.id)}" src="${esc(p.thumb)}" alt="" />`).join('');
+  grid.querySelectorAll('[data-pid]').forEach((el) => {
+    el.onclick = () => {
+      galleryPhotoId = Number(el.dataset.pid);
+      $('galleryPhoto').src = el.src; // the thumbnail until the picture comes
+      showGalleryPane('galleryPhotoPane');
+      post('photoGet', { id: galleryPhotoId });
+    };
+  });
 }
 
 // ---- Tick para cronómetro y temporizador de llamada ------------------------------------------------
@@ -1586,7 +1640,24 @@ window.addEventListener('message', (e) => {
       break;
 
     case 'cameraShot':
-      cameraShot();
+      cameraShot(m.canSave);
+      break;
+
+    case 'cameraError':
+      cameraNote(m.text || 'No se pudo guardar la foto.');
+      break;
+
+    case 'photoTaken':
+      if (typeof m.data === 'string') photoTaken(m.data);
+      break;
+
+    case 'photos':
+      state.photos = Array.isArray(m.photos) ? m.photos : [];
+      if (state.currentApp === 'gallery') renderGallery();
+      break;
+
+    case 'photo':
+      if (Number(m.id) === galleryPhotoId && typeof m.data === 'string') $('galleryPhoto').src = m.data;
       break;
 
     case 'sync':

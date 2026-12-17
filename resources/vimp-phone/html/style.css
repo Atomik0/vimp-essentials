@@ -435,6 +435,12 @@ html, body {
 .ic-ads { background: linear-gradient(180deg, #ff9f0a 0%, #d46b08 100%); }
 .ic-services { background: linear-gradient(180deg, #ff453a 0%, #b71c1c 100%); }
 .ic-camera { background: linear-gradient(180deg, #8e8e93 0%, #3a3a3c 100%); }
+.ic-gallery { background: linear-gradient(180deg, #ffd34e 0%, #ff8a3d 50%, #e8457a 100%); }
+.gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 4px; align-content: start; }
+.gallery-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; cursor: pointer; background: #222; }
+.gallery-grid .empty-state { grid-column: 1 / -1; }
+.gallery-photo { flex: 1; display: flex; align-items: center; justify-content: center; padding: 8px; min-height: 0; }
+.gallery-photo img { max-width: 100%; max-height: 100%; border-radius: 6px; }
 
 /* La app Cámara: solo una barra de ayuda abajo, sobre la cámara del juego */
 .camera-hud { position: fixed; inset: 0; pointer-events: none; z-index: 50; }

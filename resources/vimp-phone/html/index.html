@@ -113,6 +113,13 @@
               <span>Cámara</span>
             </button>
 
+            <button class="app-tile" data-open="gallery">
+              <div class="app-icon ic-gallery">
+                <svg viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zm0 13h14l-4.5-6-3.5 4.5-2.5-3L5 17zm3.5-8a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/></svg>
+              </div>
+              <span>Galería</span>
+            </button>
+
             <button class="app-tile" id="tile-wallet" data-open="wallet">
               <div class="app-icon ic-wallet">
                 <svg viewBox="0 0 24 24"><path d="M20 6H4a2 2 0 00-2 2v8a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2zm0 4H4V8h16v2zm-4 5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg>
@@ -318,6 +325,21 @@
               <input id="noteTitle" class="ios-input note-title-in" type="text" maxlength="64" placeholder="Título..." />
               <textarea id="noteContent" class="ios-input note-body-in" maxlength="2000" placeholder="Escribe tu nota..."></textarea>
             </div>
+          </div>
+        </div>
+
+        <!-- APP: GALERÍA -->
+        <div id="view-gallery" class="view app-view">
+          <div id="galleryGridPane" class="pane active">
+            <div class="app-header"><h2>Galería</h2></div>
+            <div id="galleryGrid" class="gallery-grid scroll-area"></div>
+          </div>
+          <div id="galleryPhotoPane" class="pane">
+            <div class="sub-nav">
+              <button id="btnPhotoBack" class="link-btn">‹ Galería</button>
+              <button id="btnPhotoDelete" class="link-btn danger">Eliminar</button>
+            </div>
+            <div class="gallery-photo"><img id="galleryPhoto" alt="" /></div>
           </div>
         </div>
 

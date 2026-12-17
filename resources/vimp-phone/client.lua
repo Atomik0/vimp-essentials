@@ -336,8 +336,53 @@ local function cameraKey(name, vk, fn)
     RegisterRawKeymap('vimp-phone-cam-' .. name, function() if cameraOn then fn() end end, function() end, vk)
 end
 
+-- The picture: TakeVimpScreenshot (VI:MP's client) copies the game's frame without the pages on it, so the camera's
+-- hints are not in it. The page makes the thumbnail and hands both back (photoSave), sent to the server latent.
+local shooting = false
 cameraKey('shot', 0x0D, function()
-    SendNUIMessage({ type = 'cameraShot' })
+    local canSave = type(TakeVimpScreenshot) == 'function'
+    SendNUIMessage({ type = 'cameraShot', canSave = canSave })
+    if not canSave or shooting then return end
+    shooting = true
+    TakeVimpScreenshot({ width = Config.PhotoWidth or 1280, quality = Config.PhotoQuality or 0.85 }, function(data, err)
+        shooting = false
+        if data then
+            SendNUIMessage({ type = 'photoTaken', data = data })
+        else
+            print('[vimp-phone] camera: no picture: ' .. tostring(err))
+            SendNUIMessage({ type = 'cameraError', text = 'No se pudo guardar la foto.' })
+        end
+    end)
+end)
+
+RegisterNUICallback('photoSave', function(data, cb)
+    if type(data) == 'table' and type(data.data) == 'string' and type(data.thumb) == 'string' then
+        TriggerLatentServerEvent('vimp-phone:photoSave', 200000, data.data, data.thumb)
+    end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('photosGet', function(_, cb)
+    TriggerServerEvent('vimp-phone:photosGet')
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('photoGet', function(data, cb)
+    if type(data) == 'table' and tonumber(data.id) then TriggerServerEvent('vimp-phone:photoGet', tonumber(data.id)) end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('photoDelete', function(data, cb)
+    if type(data) == 'table' and tonumber(data.id) then TriggerServerEvent('vimp-phone:photoDelete', tonumber(data.id)) end
+    cb({ ok = true })
+end)
+
+RegisterNetEvent('vimp-phone:photosUpdated', function(photos)
+    SendNUIMessage({ type = 'photos', photos = photos })
+end)
+
+RegisterNetEvent('vimp-phone:photo', function(id, data)
+    SendNUIMessage({ type = 'photo', id = id, data = data })
 end)
 cameraKey('back', 0x08, function() stopCamera(true) end)
 cameraKey('left', 0x25, function() native('N_0x53fa6326711a0183', PlayerPedId(), false) end)

@@ -30,6 +30,12 @@ Config.PhoneHoldState = 5
 -- Estado con la cámara del juego abierta (la app Cámara)
 Config.CameraState = 10
 
+-- Fotos de la app Cámara (necesitan un VI:MP con TakeVimpScreenshot): ancho en píxeles, calidad JPEG (0..1) y
+-- cuántas guarda cada teléfono (al pasar de ese número se borra la más vieja).
+Config.PhotoWidth = 1280
+Config.PhotoQuality = 0.85
+Config.MaxPhotos = 30
+
 -- Máximo de registros cargados por sección
 Config.MaxContacts = 200
 Config.MaxCallHistory = 60

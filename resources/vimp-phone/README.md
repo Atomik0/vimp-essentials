@@ -20,7 +20,9 @@ see it in their hand.
 - **Maps**: save places and set a route to them.
 - **Wallet (VI:MP Pay)**: a balance, transfers by phone number and a history. Off with `Config.EnableWallet = false`.
 - **Camera**: the game's phone camera. Enter takes the picture, the arrows change the filter and the lens, Backspace
-  goes back to the phone. Saving the pictures needs a VI:MP that can capture the screen (not yet).
+  goes back to the phone. The pictures are saved on the server and shown in **Gallery** (`Config.PhotoWidth`,
+  `Config.PhotoQuality`, `Config.MaxPhotos`). Saving needs a VI:MP that has `TakeVimpScreenshot`; on an older one
+  the camera works but does not save.
 - **Notes** and **Settings**: finishes, wallpapers, ringtones, silent mode, dark or light.
 
 **Install**
@@ -82,7 +84,9 @@ mano, y los demás jugadores lo ven.
 - **Mapas**: guarda lugares y marca la ruta.
 - **Cartera (VI:MP Pay)**: saldo, transferencias por número e historial. Se apaga con `Config.EnableWallet = false`.
 - **Cámara**: la cámara del teléfono del juego. Enter saca la foto, las flechas cambian el filtro y el lente,
-  Retroceso vuelve al teléfono. Guardar las fotos necesita un VI:MP que capture la pantalla (todavía no).
+  Retroceso vuelve al teléfono. Las fotos se guardan en el servidor y se ven en **Galería** (`Config.PhotoWidth`,
+  `Config.PhotoQuality`, `Config.MaxPhotos`). Guardar necesita un VI:MP que tenga `TakeVimpScreenshot`; con uno más
+  viejo la cámara funciona pero no guarda.
 - **Notas** y **Ajustes**: acabados, fondos, tonos, modo silencio, oscuro o claro.
 
 **Instalación**
