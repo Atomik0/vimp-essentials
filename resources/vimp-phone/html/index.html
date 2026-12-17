@@ -106,6 +106,13 @@
               <span>Mapas</span>
             </button>
 
+            <button class="app-tile" data-open="camera">
+              <div class="app-icon ic-camera">
+                <svg viewBox="0 0 24 24"><path d="M9 4L7.2 6H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-3.2L15 4H9zm3 4.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9zm0 2a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg>
+              </div>
+              <span>Cámara</span>
+            </button>
+
             <button class="app-tile" id="tile-wallet" data-open="wallet">
               <div class="app-icon ic-wallet">
                 <svg viewBox="0 0 24 24"><path d="M20 6H4a2 2 0 00-2 2v8a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2zm0 4H4V8h16v2zm-4 5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg>
@@ -616,5 +623,16 @@
   </div>
 
   <script src="app.js"></script>
+  <!-- La app Cámara: el teléfono se aparta y queda la cámara del juego -->
+  <div id="cameraHud" class="camera-hud hidden">
+    <div id="cameraFlash" class="camera-flash"></div>
+    <div class="camera-bar">
+      <span><b>Enter</b> foto</span>
+      <span><b>← →</b> filtro</span>
+      <span><b>↑ ↓</b> lente</span>
+      <span><b>Retroceso</b> volver</span>
+    </div>
+    <div id="cameraNote" class="camera-note hidden"></div>
+  </div>
 </body>
 </html>

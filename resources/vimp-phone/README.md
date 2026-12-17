@@ -5,7 +5,8 @@
 ## English
 
 A phone for your VI:MP server. Every player gets a number of their own, kept in the database (`oxmysql`), and a
-phone they open with **M**.
+phone they open and close with **M**. While it is open the character holds the game's phone, and the other players
+see it in their hand.
 
 **Apps**
 
@@ -18,6 +19,8 @@ phone they open with **M**.
 - **Services**: send an alert with your position to police, EMS, mechanic, taxi or staff; a dispatch board to answer them.
 - **Maps**: save places and set a route to them.
 - **Wallet (VI:MP Pay)**: a balance, transfers by phone number and a history. Off with `Config.EnableWallet = false`.
+- **Camera**: the game's phone camera. Enter takes the picture, the arrows change the filter and the lens, Backspace
+  goes back to the phone. Saving the pictures needs a VI:MP that can capture the screen (not yet).
 - **Notes** and **Settings**: finishes, wallpapers, ringtones, silent mode, dark or light.
 
 **Install**
@@ -30,12 +33,18 @@ ensure vimp-phone
 **Options** (`server.cfg`)
 
 ```cfg
-setr vimp_phone_key M                # key that opens the phone
-set vimp_phone_prefix 555            # number prefix (555-XXXX)
-set vimp_phone_ring_timeout 30       # seconds before a call counts as missed
-set vimp_phone_starting_balance 5000 # wallet balance for new accounts
-setr vimp_phone_voice_range 15       # metres at which players nearby hear you during a call
-setr vimp_phone_ptt_key N            # push-to-talk key while the phone is open (vimp.ini's voice_key)
+# key that opens and closes the phone
+setr vimp_phone_key M
+# number prefix (555-XXXX)
+set vimp_phone_prefix 555
+# seconds before a call counts as missed
+set vimp_phone_ring_timeout 30
+# wallet balance for new accounts
+set vimp_phone_starting_balance 5000
+# metres at which players nearby hear you during a call
+setr vimp_phone_voice_range 15
+# push-to-talk key while the phone is open, until VI:MP's voice says the player's own
+setr vimp_phone_ptt_key N
 ```
 
 **Call voice.** During a call your voice goes to the other player, wherever they are, and to players near you as
@@ -58,7 +67,8 @@ Formerly `vimp-iphone18pro`: its database tables are the same, so numbers, conta
 ## Español
 
 Un teléfono para tu servidor de VI:MP. Cada jugador recibe un número propio, guardado en la base de datos
-(`oxmysql`), y un teléfono que abre con **M**.
+(`oxmysql`), y un teléfono que abre y cierra con **M**. Mientras está abierto el personaje tiene el teléfono del juego en la
+mano, y los demás jugadores lo ven.
 
 **Apps**
 
@@ -71,6 +81,8 @@ Un teléfono para tu servidor de VI:MP. Cada jugador recibe un número propio, g
 - **Servicios**: envía una alerta con tu posición a policía, EMS, mecánico, taxi o staff; un panel para atenderlas.
 - **Mapas**: guarda lugares y marca la ruta.
 - **Cartera (VI:MP Pay)**: saldo, transferencias por número e historial. Se apaga con `Config.EnableWallet = false`.
+- **Cámara**: la cámara del teléfono del juego. Enter saca la foto, las flechas cambian el filtro y el lente,
+  Retroceso vuelve al teléfono. Guardar las fotos necesita un VI:MP que capture la pantalla (todavía no).
 - **Notas** y **Ajustes**: acabados, fondos, tonos, modo silencio, oscuro o claro.
 
 **Instalación**

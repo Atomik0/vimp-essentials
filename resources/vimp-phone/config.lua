@@ -19,9 +19,16 @@ Config.VoiceChannelBase = 10000
 -- metros a los que te oyen los jugadores cercanos durante una llamada, como en el chat de proximidad
 -- (sobreescribible con `setr vimp_phone_voice_range 15`; usa el mismo valor que `voice_range` de vimp.ini)
 Config.VoiceRange = 15
--- tecla para hablar mientras el teléfono está abierto (sobreescribible con `setr vimp_phone_ptt_key N`;
--- usa la misma que `voice_key` de vimp.ini)
+-- tecla para hablar mientras el teléfono está abierto cuando la voz de VI:MP aún no dice la suya (sobreescribible
+-- con `setr vimp_phone_ptt_key N`); en cuanto la voz funciona se usa la tecla de hablar del launcher
 Config.PushToTalkKey = 'N'
+
+-- El teléfono del juego en la mano mientras el teléfono está abierto (y en la copia que ven los demás).
+-- Estado del teléfono del juego (_SET_MOBILE_PHONE_STATE_FOR_PED); `/phonestate <n>` prueba otro en el juego y el
+-- log del cliente dice qué hizo el juego con él.
+Config.PhoneHoldState = 5
+-- Estado con la cámara del juego abierta (la app Cámara)
+Config.CameraState = 10
 
 -- Máximo de registros cargados por sección
 Config.MaxContacts = 200

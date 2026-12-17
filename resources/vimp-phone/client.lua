@@ -1,7 +1,12 @@
 -- vimp-phone (client)
 -- Puente NUI del VI:MP Phone, voz de llamadas con la voz propia de VI:MP (o pma-voice) y telemetría local.
 
-local PHONE_KEY = GetConvar('vimp_phone_key', Config.DefaultKey or 'M')
+-- The first word only: a server.cfg line like `setr vimp_phone_key M # the phone` gives "M # the phone".
+local function firstWord(s, default)
+    return tostring(s or ''):match('^%s*(%S+)') or default
+end
+
+local PHONE_KEY = firstWord(GetConvar('vimp_phone_key', Config.DefaultKey or 'M'), 'M'):upper()
 local phoneOpen = false
 local synced = false
 
@@ -24,16 +29,40 @@ local activeVoice = {
 -- on (pttDown / pttUp below), and VI:MP's script push-to-talk (control 249) talks for it.
 
 local CALL_TARGET = 1
-local VOICE_RANGE = tonumber(GetConvar('vimp_phone_voice_range', tostring(Config.VoiceRange or 15))) or 15
-local PTT_KEY = GetConvar('vimp_phone_ptt_key', Config.PushToTalkKey or 'N')
+local VOICE_RANGE = tonumber(firstWord(GetConvar('vimp_phone_voice_range', tostring(Config.VoiceRange or 15)))) or 15
+local PTT_KEY = firstWord(GetConvar('vimp_phone_ptt_key', Config.PushToTalkKey or 'N'), 'N')
 local CALL_VOLUME = 0.95
-local SPEAKER_VOLUME = 1.35
+local SPEAKER_VOLUME = 1.0  -- MumbleSetVolumeOverrideByServerId takes 0.0..1.0
 
 local pttHeld = false
 local touchedVoice = false  -- we only hand VI:MP's voice back to proximity if we ever took it
+local voiceRun = 0          -- one refresh thread per call
 
 local function hasPmaVoice()
     return type(GetResourceState) == 'function' and GetResourceState('pma-voice') == 'started'
+end
+
+local function hasVoiceResource()
+    return type(GetResourceState) == 'function' and GetResourceState('voice') == 'started'
+end
+
+-- The key the player talks with: VI:MP's own (the launcher's voice_key) once voice runs, else the server's setting.
+local function currentPttKey()
+    local vs = type(GetVimpVoiceState) == 'function' and GetVimpVoiceState() or nil
+    if type(vs) == 'table' and type(vs.key) == 'string' and vs.key ~= '' then return vs.key end
+    return PTT_KEY
+end
+
+-- VI:MP keeps one voice setup: that of the resource that set it last. After a call it is ours, so hand back what
+-- the server's voice gives: its `voice_range` with the voice resource, and a closed microphone without one.
+local function voiceAfterCall()
+    if hasVoiceResource() then
+        call(MumbleSetTalkerProximity, tonumber(firstWord(GetConvar('voice_range', '15'))) or 15)
+        call(MumbleSetActive, true)
+    else
+        call(MumbleSetTalkerProximity, VOICE_RANGE)
+        call(MumbleSetActive, false)
+    end
 end
 
 local function call(fn, ...)
@@ -93,10 +122,12 @@ local function joinCallVoice(channel, peerServerId)
     call(MumbleSetActive, true)
 
     -- Players walk in and out of range during a call: keep the list current.
+    voiceRun = voiceRun + 1
+    local run = voiceRun
     CreateThread(function()
-        while activeVoice.active do
+        while activeVoice.active and run == voiceRun do
             Wait(500)
-            if activeVoice.active then refreshCallTarget() end
+            if activeVoice.active and run == voiceRun then refreshCallTarget() end
         end
     end)
 end
@@ -118,14 +149,13 @@ local function leaveCallVoice()
     end
     if not touchedVoice then return end
 
-    -- Back to plain proximity chat, at the range we were heard at before the call.
+    -- Back to plain proximity chat, as the server's voice has it.
     call(MumbleSetVoiceTarget, 0)
     call(MumbleClearVoiceTarget, CALL_TARGET)
-    call(MumbleSetTalkerProximity, VOICE_RANGE)
     if oldPeer > 0 then
         call(MumbleSetVolumeOverrideByServerId, oldPeer, -1.0)
     end
-    call(MumbleSetActive, true)
+    voiceAfterCall()
 end
 
 local function setCallMute(muted)
@@ -158,6 +188,165 @@ end)
 
 RegisterNUICallback('pttUp', function(_, cb)
     pttHeld = false
+    cb({ ok = true })
+end)
+
+-- ---- the phone in the hand -------------------------------------------------------------------------
+-- While the phone is open our ped holds the game's own phone, and so does its copy in the other players' games.
+-- The game's MOBILE natives, named by rage.tools for this build (1.0.2.1) and called by hash:
+--   _SET_MOBILE_PHONE_STATE_FOR_PED (0xC0E4642E65478112) (ped, state): state -1 puts the phone away
+--   _GET_MOBILE_PHONE_STATE_FOR_PED (0xA0567FFC02A30D36) (ped) -> state, -1 without a phone
+--   _IS_PED_MOBILE_PHONE_ACTIVE     (0x7030AF245D52AA90) (ped) -> bool
+-- rage.tools does not say which state is which. Config.PhoneHoldState and Config.CameraState are the ones its notes
+-- point to (scripts take the phone out with 5; 10 is the state the phone camera needs); the log line below says what
+-- the game did with them, and `/phonestate <n>` tries another one in the game.
+
+local HOLD_STATE = tonumber(Config.PhoneHoldState) or 5
+local CAMERA_STATE = tonumber(Config.CameraState) or 10
+local holding = -1           -- the state we asked for our ped (-1: none)
+local peers = {}             -- [server id] = state the other players' peds hold
+
+local function native(name, ...)
+    local fn = _G[name]
+    if type(fn) ~= 'function' then return nil end
+    local ok, res = pcall(fn, ...)
+    if ok then return res end
+    return nil
+end
+
+local function setPhoneState(ped, state)
+    if not ped or ped == 0 or not DoesEntityExist(ped) then return end
+    native('N_0xc0e4642e65478112', ped, state)
+end
+
+local function phoneStateOf(ped)
+    return tonumber(native('N_0xa0567ffc02a30d36', ped)) or -1
+end
+
+local function logPhone(what)
+    local ped = PlayerPedId()
+    SetTimeout(500, function()
+        print(('[vimp-phone] %s: the game says state %d, phone active %s, phone task %s'):format(what, phoneStateOf(ped),
+            tostring(native('N_0x7030af245d52aa90', ped)), tostring(native('IsPedRunningMobilePhoneTask', ped, false))))
+    end)
+end
+
+-- Our ped: take the phone out (state) or put it away (-1), and tell the server so the others see it.
+local function holdPhone(state)
+    if state == holding then return end
+    holding = state
+    setPhoneState(PlayerPedId(), state)
+    TriggerServerEvent('vimp-phone:holding', state)
+    logPhone(state >= 0 and ('phone out with state ' .. state) or 'phone put away')
+end
+
+-- `/phonestate <n>`: holds the phone with state n (and -1 puts it away), to find the right one in the game.
+RegisterCommand('phonestate', function(_, args)
+    local n = tonumber(args[1])
+    if not n then
+        print(('[vimp-phone] /phonestate <n>: now %d (open: %d, camera: %d)'):format(phoneStateOf(PlayerPedId()), HOLD_STATE, CAMERA_STATE))
+        return
+    end
+    holding = nil
+    holdPhone(math.floor(n))
+end, false)
+
+-- The other players: the server says who holds a phone; their copies here hold it too. A copy that comes into range
+-- (a new ped) or that the sync put back gets it again.
+local function applyPeer(serverId, state)
+    serverId = tonumber(serverId)
+    if not serverId or serverId == GetPlayerServerId(PlayerId()) then return end
+    state = tonumber(state) or -1
+    local p = GetPlayerFromServerId(serverId)
+    local ped = (p and p ~= -1) and GetPlayerPed(p) or 0
+    if state < 0 then
+        peers[serverId] = nil
+        setPhoneState(ped, -1)
+    else
+        peers[serverId] = state
+        setPhoneState(ped, state)
+    end
+end
+
+RegisterNetEvent('vimp-phone:peerHolding', applyPeer)
+
+RegisterNetEvent('vimp-phone:peersHolding', function(list)
+    if type(list) ~= 'table' then return end
+    for id, state in pairs(list) do applyPeer(id, state) end
+end)
+
+CreateThread(function()
+    while true do
+        Wait(1000)
+        for id, state in pairs(peers) do
+            local p = GetPlayerFromServerId(id)
+            local ped = (p and p ~= -1) and GetPlayerPed(p) or 0
+            if ped ~= 0 and DoesEntityExist(ped) and phoneStateOf(ped) ~= state then setPhoneState(ped, state) end
+        end
+        if holding and holding >= 0 then
+            local me = PlayerPedId()
+            if phoneStateOf(me) == -1 then setPhoneState(me, holding) end  -- a respawn gives a new ped
+        end
+    end
+end)
+
+-- ---- the camera ------------------------------------------------------------------------------------
+-- The game's phone camera on our ped (rage.tools, MOBILE): _CAN_PED_START_CELL_CAM (0x954E99E9B5AD21EC),
+-- _START_CELL_CAM_FOR_PED (0x9D116AD25640C507), _IS_CELL_CAM_ACTIVE_FOR_PED (0xE2EB7E2EB1B8BA6C),
+-- _EXIT_CELL_CAM_FOR_PED (0x63F2CFDEDA1DC8D3), _CYCLE_CELL_CAM_FILTER_FOR_PED (0x53FA6326711A0183, ped, forward),
+-- _SELECT_NEXT_CELL_CAM_LENS_FOR_PED (0x6ACBD6952CABDC9E), _SELECT_PREVIOUS_CELL_CAM_LENS_FOR_PED (0x024B350665F335D4).
+-- The page steps aside and gives the keyboard back: Enter takes the picture, Backspace goes back to the phone, the
+-- arrows change the filter (left, right) and the lens (up, down).
+
+local cameraOn = false
+
+local function stopCamera(backToPhone)
+    if not cameraOn then return end
+    cameraOn = false
+    local ped = PlayerPedId()
+    if native('N_0xe2eb7e2eb1b8ba6c', ped) then native('N_0x63f2cfdeda1dc8d3', ped) end
+    SendNUIMessage({ type = 'cameraOff' })
+    if backToPhone and phoneOpen then
+        holdPhone(HOLD_STATE)
+        SetNuiFocus(true, true)
+    end
+end
+
+local function startCamera()
+    if cameraOn then return end
+    local ped = PlayerPedId()
+    holdPhone(CAMERA_STATE)
+    cameraOn = true
+    SetNuiFocus(false, false)
+    SendNUIMessage({ type = 'cameraOn' })
+    SetTimeout(300, function()
+        if not cameraOn then return end
+        local can = native('N_0x954e99e9b5ad21ec', ped)
+        local started = can and native('N_0x9d116ad25640c507', ped)
+        print(('[vimp-phone] camera: can start %s, started %s, active %s (phone state %d)'):format(tostring(can),
+            tostring(started), tostring(native('N_0xe2eb7e2eb1b8ba6c', ped)), phoneStateOf(ped)))
+        if not started then
+            SendNUIMessage({ type = 'toast', text = 'La cámara del juego no se abrió.', kind = 'error' })
+        end
+    end)
+end
+
+local function cameraKey(name, vk, fn)
+    if type(RegisterRawKeymap) ~= 'function' then return end
+    RegisterRawKeymap('vimp-phone-cam-' .. name, function() if cameraOn then fn() end end, function() end, vk)
+end
+
+cameraKey('shot', 0x0D, function()
+    SendNUIMessage({ type = 'cameraShot' })
+end)
+cameraKey('back', 0x08, function() stopCamera(true) end)
+cameraKey('left', 0x25, function() native('N_0x53fa6326711a0183', PlayerPedId(), false) end)
+cameraKey('right', 0x27, function() native('N_0x53fa6326711a0183', PlayerPedId(), true) end)
+cameraKey('up', 0x26, function() native('N_0x6acbd6952cabdc9e', PlayerPedId()) end)
+cameraKey('down', 0x28, function() native('N_0x024b350665f335d4', PlayerPedId()) end)
+
+RegisterNUICallback('cameraStart', function(_, cb)
+    startCamera()
     cb({ ok = true })
 end)
 
@@ -218,7 +407,7 @@ local function getGameTelemetry()
         inVehicle = inVehicle,
         health = health,
         keyHint = PHONE_KEY,
-        pttKey = PTT_KEY,
+        pttKey = currentPttKey(),
     }
 end
 
@@ -226,7 +415,11 @@ end
 
 local function setPhoneOpen(state)
     phoneOpen = state and true or false
-    if not phoneOpen then pttHeld = false end
+    if not phoneOpen then
+        pttHeld = false
+        stopCamera(false)
+    end
+    holdPhone(phoneOpen and HOLD_STATE or -1)
     if phoneOpen then
         TriggerServerEvent('vimp-phone:requestSync')
     end
@@ -543,6 +736,9 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     leaveCallVoice()
+    stopCamera(false)
+    if holding and holding >= 0 then setPhoneState(PlayerPedId(), -1) end
+    for id in pairs(peers) do applyPeer(id, -1) end
     if phoneOpen then
         SetNuiFocus(false, false)
     end

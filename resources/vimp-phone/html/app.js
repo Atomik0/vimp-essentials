@@ -392,6 +392,11 @@ function renderExternalIsland(smsPreview = null) {
 // ---- Navegación de Apps ----------------------------------------------------------------------------
 
 function openApp(appName) {
+  // The camera is the game's: the phone steps aside (client.lua cameraStart) and stays on its current screen.
+  if (appName === 'camera') {
+    post('cameraStart');
+    return;
+  }
   state.currentApp = appName;
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   const target = $(`view-${appName}`);
@@ -1488,6 +1493,12 @@ function bindEvents() {
     }
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    // The key that opens the phone closes it too: while the phone has the keyboard the game does not see it.
+    if (!e.repeat && phoneKeyMatches(e)) {
+      e.preventDefault();
+      post('close');
+      return;
+    }
     if (state.currentApp === 'phone' && state.phoneTab === 'keypad' && !state.call) {
       if (/^[0-9*#]$/.test(e.key) && state.dial.length < 12) {
         playDtmf(e.key);
@@ -1501,6 +1512,32 @@ function bindEvents() {
       }
     }
   });
+}
+
+// The phone's key (client.lua's PHONE_KEY: a letter, a digit, F1-F24 or an arrow) against a key press.
+function phoneKeyMatches(e) {
+  const want = String(state.telemetry.keyHint || 'M').toUpperCase();
+  const got = String(e.key || '').toUpperCase();
+  const arrows = { UP: 'ARROWUP', DOWN: 'ARROWDOWN', LEFT: 'ARROWLEFT', RIGHT: 'ARROWRIGHT' };
+  return got === want || got === arrows[want];
+}
+
+// ---- La app Cámara --------------------------------------------------------------------------------
+
+let cameraNoteTimer = null;
+function cameraNote(text) {
+  const n = $('cameraNote');
+  n.textContent = text;
+  n.classList.remove('hidden');
+  clearTimeout(cameraNoteTimer);
+  cameraNoteTimer = setTimeout(() => n.classList.add('hidden'), 3500);
+}
+
+function cameraShot() {
+  const f = $('cameraFlash');
+  f.classList.add('on');
+  requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on')));
+  cameraNote('Guardar la foto necesita un VI:MP que capture la pantalla: llegará en una próxima versión.');
 }
 
 // ---- Tick para cronómetro y temporizador de llamada ------------------------------------------------
@@ -1534,7 +1571,22 @@ window.addEventListener('message', (e) => {
     case 'close':
       state.open = false;
       $('phoneStage').classList.add('hidden');
+      $('cameraHud').classList.add('hidden');
       renderExternalIsland();
+      break;
+
+    case 'cameraOn':
+      $('phoneStage').classList.add('hidden');
+      $('cameraHud').classList.remove('hidden');
+      break;
+
+    case 'cameraOff':
+      $('cameraHud').classList.add('hidden');
+      if (state.open) $('phoneStage').classList.remove('hidden');
+      break;
+
+    case 'cameraShot':
+      cameraShot();
       break;
 
     case 'sync':

@@ -307,15 +307,19 @@ local function fetchCallHistory(ownerNumber)
 end
 
 local function fetchMessages(ownerNumber)
-    local rows = MySQL.query.await([[
+    -- The newest ones (a player with more than the limit kept seeing the oldest), shown oldest first.
+    local newest = MySQL.query.await([[
         SELECT id, sender_number, receiver_number, body, is_read, created_at
         FROM vimp_phone_messages
         WHERE sender_number = ? OR receiver_number = ?
-        ORDER BY created_at ASC, id ASC
+        ORDER BY created_at DESC, id DESC
         LIMIT ?
     ]], { ownerNumber, ownerNumber, Config.MaxMessages or 200 }) or {}
-    for _, r in ipairs(rows) do
+    local rows = {}
+    for i = #newest, 1, -1 do
+        local r = newest[i]
         r.is_read = tonumber(r.is_read) == 1
+        rows[#rows + 1] = r
     end
     return rows
 end
@@ -509,12 +513,18 @@ end
 
 -- ---- eventos de red --------------------------------------------------------------------------------
 
+local holdingBySrc  -- [src] = phone state (filled further down)
+
 RegisterNetEvent('vimp-phone:requestSync', function()
     local src = source
     local payload = buildSyncPayload(src)
     if payload then
         TriggerClientEvent('vimp-phone:syncData', src, payload)
     end
+    -- Who already holds a phone, for a player that just came (string keys: msgpack keeps a sparse table).
+    local list = {}
+    for id, state in pairs(holdingBySrc or {}) do list[tostring(id)] = state end
+    if next(list) then TriggerClientEvent('vimp-phone:peersHolding', src, list) end
 end)
 
 -- Iniciar llamada
@@ -1026,10 +1036,15 @@ local function pushWallet(src, phoneNumber)
     })
 end
 
+local transferring = {}  -- [src] = true while one transfer of that player runs
+
 RegisterNetEvent('vimp-phone:walletTransfer', function(data)
     local src = source
+    if Config.EnableWallet == false or transferring[src] then return end
     local acc = ensureAccount(src)
     if not acc or type(data) ~= 'table' then return end
+    transferring[src] = true
+    local ok, err = pcall(function()
 
     local toNumber = normalizeNumber(data.to)
     local amount = math.floor(tonumber(data.amount) or 0)
@@ -1058,13 +1073,21 @@ RegisterNetEvent('vimp-phone:walletTransfer', function(data)
 
     ensureWalletBalance(toNumber)
     local ts = nowSec()
+    -- The money leaves first, and only if it is there: two transfers at once (or a script taking money meanwhile)
+    -- can no longer both pass the check above and pay out twice.
+    local taken = MySQL.update.await('UPDATE vimp_phone_wallets SET balance = balance - ?, updated_at = ? WHERE phone_number = ? AND balance >= ?',
+        { amount, ts, acc.phone_number, amount })
+    if (tonumber(taken) or 0) < 1 then
+        TriggerClientEvent('vimp-phone:toast', src, 'Saldo insuficiente.', 'error')
+        return
+    end
     local ok = MySQL.transaction.await({
-        { query = 'UPDATE vimp_phone_wallets SET balance = balance - ?, updated_at = ? WHERE phone_number = ? AND balance >= ?', values = { amount, ts, acc.phone_number, amount } },
         { query = 'UPDATE vimp_phone_wallets SET balance = balance + ?, updated_at = ? WHERE phone_number = ?', values = { amount, ts, toNumber } },
         { query = 'INSERT INTO vimp_phone_transactions (from_number, to_number, amount, note, created_at) VALUES (?, ?, ?, ?, ?)', values = { acc.phone_number, toNumber, amount, note, ts } },
     })
 
     if not ok then
+        MySQL.update.await('UPDATE vimp_phone_wallets SET balance = balance + ? WHERE phone_number = ?', { amount, acc.phone_number })
         TriggerClientEvent('vimp-phone:toast', src, 'No se pudo completar la transferencia.', 'error')
         return
     end
@@ -1078,6 +1101,9 @@ RegisterNetEvent('vimp-phone:walletTransfer', function(data)
         local senderName = lookupContactName(toNumber, acc.phone_number) or acc.phone_number
         TriggerClientEvent('vimp-phone:toast', targetSrc, ('Recibiste $%d de %s'):format(amount, senderName), 'success')
     end
+    end)
+    transferring[src] = nil
+    if not ok then print(('^1[vimp-phone] wallet transfer of %s failed: %s^7'):format(tostring(src), tostring(err))) end
 end)
 
 -- ---- ajustes ---------------------------------------------------------------------------------------
@@ -1115,6 +1141,25 @@ RegisterNetEvent('vimp-phone:settingsSave', function(data)
     })
 end)
 
+-- ---- the phone in the hand -------------------------------------------------------------------------
+-- Who holds the game's phone now, and with which state: everyone's game shows it on that player's copy.
+
+holdingBySrc = {}  -- [src] = phone state (declared above requestSync)
+
+RegisterNetEvent('vimp-phone:holding', function(state)
+    local src = source
+    state = math.floor(tonumber(state) or -1)
+    if state < -1 or state > 64 then return end
+    if state < 0 then
+        if holdingBySrc[src] == nil then return end
+        holdingBySrc[src] = nil
+    else
+        if holdingBySrc[src] == state then return end
+        holdingBySrc[src] = state
+    end
+    TriggerClientEvent('vimp-phone:peerHolding', -1, src, state)
+end)
+
 -- ---- ciclo de vida del jugador ---------------------------------------------------------------------
 
 AddEventHandler('playerDropped', function()
@@ -1130,6 +1175,11 @@ AddEventHandler('playerDropped', function()
         srcByNumber[acc.phone_number] = nil
     end
     accountsBySrc[src] = nil
+    transferring[src] = nil
+    if holdingBySrc[src] then
+        holdingBySrc[src] = nil
+        TriggerClientEvent('vimp-phone:peerHolding', -1, src, -1)
+    end
 end)
 
 -- ---- exports para otros recursos -------------------------------------------------------------------
