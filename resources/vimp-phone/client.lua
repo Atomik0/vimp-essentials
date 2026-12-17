@@ -194,14 +194,20 @@ end)
 -- ---- the phone in the hand -------------------------------------------------------------------------
 -- While the phone is open our ped holds the game's own phone, and so does its copy in the other players' games.
 -- The game's MOBILE natives, named by rage.tools for this build (1.0.2.1) and called by hash:
---   _SET_MOBILE_PHONE_STATE_FOR_PED (0xC0E4642E65478112) (ped, state): state -1 puts the phone away
+--   _CREATE_MOBILE_PHONE_FOR_PED    (0x2EFDEBB5CEDC5AA1) (ped, unused, state, float, bool, any, bool): gives the ped
+--                                   the phone in its hand, in that state. Read in the exe: the third argument is the
+--                                   state it is created in (the same value _SET_MOBILE_PHONE_STATE_FOR_PED takes)
+--   _SET_MOBILE_PHONE_STATE_FOR_PED (0xC0E4642E65478112) (ped, state): changes the state of a phone the ped already
+--                                   has, and does nothing without one (in the exe); -1 puts it away
+--   _DESTROY_MOBILE_PHONE_FOR_PED   (0x90BBF18029130F9D) (ped, bool, bool): puts the phone away
 --   _GET_MOBILE_PHONE_STATE_FOR_PED (0xA0567FFC02A30D36) (ped) -> state, -1 without a phone
 --   _IS_PED_MOBILE_PHONE_ACTIVE     (0x7030AF245D52AA90) (ped) -> bool
--- rage.tools does not say which state is which. Config.PhoneHoldState and Config.CameraState are the ones its notes
--- point to (scripts take the phone out with 5; 10 is the state the phone camera needs); the log line below says what
--- the game did with them, and `/phonestate <n>` tries another one in the game.
+-- rage.tools does not say which state is which, but the game does: when the player takes out the game's own phone (the
+-- arrow up), its state is read, kept (KVP) and used from then on. Until then Config.PhoneHoldState is used.
+-- `/phonestate <n>` tries another one in the game.
 
-local HOLD_STATE = tonumber(Config.PhoneHoldState) or 5
+local learned = GetResourceKvpInt and GetResourceKvpInt('gamePhoneState') or 0  -- 0: none yet (stored as state + 1)
+local HOLD_STATE = learned > 0 and learned - 1 or (tonumber(Config.PhoneHoldState) or 5)
 local CAMERA_STATE = tonumber(Config.CameraState) or 10
 local holding = -1           -- the state we asked for our ped (-1: none)
 local peers = {}             -- [server id] = state the other players' peds hold
@@ -214,13 +220,19 @@ local function native(name, ...)
     return nil
 end
 
-local function setPhoneState(ped, state)
-    if not ped or ped == 0 or not DoesEntityExist(ped) then return end
-    native('N_0xc0e4642e65478112', ped, state)
-end
-
 local function phoneStateOf(ped)
     return tonumber(native('N_0xa0567ffc02a30d36', ped)) or -1
+end
+
+local function setPhoneState(ped, state)
+    if not ped or ped == 0 or not DoesEntityExist(ped) then return end
+    if state < 0 then
+        native('N_0x90bbf18029130f9d', ped, false, false)
+    elseif phoneStateOf(ped) == -1 then
+        native('N_0x2efdebb5cedc5aa1', ped, false, state, -1.0, false, 0, false)
+    else
+        native('N_0xc0e4642e65478112', ped, state)
+    end
 end
 
 local function logPhone(what)
@@ -250,6 +262,14 @@ RegisterCommand('phonestate', function(_, args)
     holding = nil
     holdPhone(math.floor(n))
 end, false)
+
+-- The state the game's own phone was taken out in, from now on the one the phone is held in.
+local function learnState(state)
+    if state < 0 or state == HOLD_STATE then return end
+    HOLD_STATE = state
+    if SetResourceKvpInt then SetResourceKvpInt('gamePhoneState', state + 1) end
+    print(('[vimp-phone] the game took its phone out in state %d: the phone is held in it from now on'):format(state))
+end
 
 -- The other players: the server says who holds a phone; their copies here hold it too. A copy that comes into range
 -- (a new ped) or that the sync put back gets it again.
@@ -480,6 +500,30 @@ RegisterCommand(Config.Command or 'phone', function()
 end, false)
 
 RegisterKeyMapping(Config.Command or 'phone', 'Abrir / cerrar el VI:MP Phone', 'keyboard', PHONE_KEY)
+
+-- The game's own phone (the arrow up) is this phone: when it comes out with ours closed, its state is learnt and ours
+-- opens on it. Ours closes as always (its key, Escape), which puts the game's away too.
+CreateThread(function()
+    local outSince = nil
+    while true do
+        Wait(250)
+        local me = PlayerPedId()
+        local state = phoneStateOf(me)
+        if not phoneOpen and holding == -1 and state >= 0 then
+            outSince = outSince or GetGameTimer()
+            -- A moment for the game to settle the state it takes the phone out in.
+            if GetGameTimer() - outSince >= 500 then
+                outSince = nil
+                learnState(state)
+                holding = state
+                TriggerServerEvent('vimp-phone:holding', state)
+                setPhoneOpen(true)
+            end
+        else
+            outSince = nil
+        end
+    end
+end)
 
 -- Sincronización inicial al cargar el recurso
 CreateThread(function()

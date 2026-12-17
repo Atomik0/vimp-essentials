@@ -24,8 +24,9 @@ Config.VoiceRange = 15
 Config.PushToTalkKey = 'N'
 
 -- El teléfono del juego en la mano mientras el teléfono está abierto (y en la copia que ven los demás).
--- Estado del teléfono del juego (_SET_MOBILE_PHONE_STATE_FOR_PED); `/phonestate <n>` prueba otro en el juego y el
--- log del cliente dice qué hizo el juego con él.
+-- Estado del teléfono del juego (_CREATE_MOBILE_PHONE_FOR_PED). Solo se usa hasta que el jugador saca el teléfono del
+-- juego con la flecha arriba: desde ahí se usa el estado que puso el juego (se guarda en su PC). `/phonestate <n>`
+-- prueba otro en el juego y el log del cliente dice qué hizo el juego con él.
 Config.PhoneHoldState = 5
 -- Estado con la cámara del juego abierta (la app Cámara)
 Config.CameraState = 10
