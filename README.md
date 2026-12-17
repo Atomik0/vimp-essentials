@@ -12,6 +12,7 @@ They work alone; when `vimp-notify` runs, the others use it for their messages.
 | [vimp-whitelist](resources/vimp-whitelist) | Only listed players join; `/wl add`, `/wl last` (who was turned away), `/wl accept` |
 | [vimp-guard](resources/vimp-guard) | Protections: connection floods, players per address, a lockdown, names, chat spam and links, teleports, hits; strikes, kicks and bans |
 | [vimp-phone](resources/vimp-phone) | VI:MP Phone: persistent phone numbers (oxmysql), contacts, voice calls over VI:MP's own voice, messages, videos, FM radio, ads, emergency services, GPS places, a wallet and notes. |
+| [vimp-persist](resources/vimp-persist) | A player comes back where they left: place, heading, health, body and clothes, kept by license |
 
 ```cfg
 ensure oxmysql
@@ -21,6 +22,7 @@ ensure vimp-death
 ensure vimp-whitelist
 ensure vimp-guard
 ensure vimp-phone
+ensure vimp-persist
 
 # Staff: the commands are restricted (ACE command.<name>). The console may always.
 add_ace group.admin command.notify allow

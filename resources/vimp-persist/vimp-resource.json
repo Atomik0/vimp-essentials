@@ -1,0 +1,19 @@
+{
+  "name": "vimp-persist",
+  "title": "Persist",
+  "version": "1.0.0",
+  "kind": "server",
+  "summary": "A player comes back where they left: place, heading, health, body and clothes, kept by license.",
+  "authors": [
+    "Atomik0"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-persist",
+  "minVimp": "0.2.9",
+  "tags": [
+    "players",
+    "save",
+    "spawn",
+    "roleplay"
+  ]
+}
