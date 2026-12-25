@@ -1548,7 +1548,7 @@ function cameraShot(canSave) {
   const f = $('cameraFlash');
   f.classList.add('on');
   requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on')));
-  if (!canSave) cameraNote('Guardar la foto necesita un VI:MP más nuevo: actualiza el juego.');
+  if (!canSave) cameraNote('Las fotos se guardarán con la próxima versión de VI:MP (captura de pantalla). Por ahora la foto no se guarda.');
 }
 
 // A picture came from the game (client.lua): a 240-pixel thumbnail is made of it here and both go to the server.

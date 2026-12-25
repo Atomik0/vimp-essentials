@@ -194,12 +194,21 @@ end)
 -- ---- the phone in the hand -------------------------------------------------------------------------
 -- While the phone is open our ped holds the game's own phone, and so does its copy in the other players' games.
 -- The game's MOBILE natives, named by rage.tools for this build (1.0.2.1) and called by hash:
---   _SET_MOBILE_PHONE_STATE_FOR_PED (0xC0E4642E65478112) (ped, state): state -1 puts the phone away
+--   _CREATE_MOBILE_PHONE_FOR_PED    (0x2EFDEBB5CEDC5AA1) (ped, unused, state, float, bool, any, bool): gives the ped
+--                                   the phone in its hand, in that state. Read in the exe: the third argument is the
+--                                   state it is created in (the same value _SET_MOBILE_PHONE_STATE_FOR_PED takes)
+--   _SET_MOBILE_PHONE_STATE_FOR_PED (0xC0E4642E65478112) (ped, state): changes the state of a phone the ped already
+--                                   has, and does nothing without one (in the exe); -1 puts it away
+--   _DESTROY_MOBILE_PHONE_FOR_PED   (0x90BBF18029130F9D) (ped, bool, bool): puts the phone away
 --   _GET_MOBILE_PHONE_STATE_FOR_PED (0xA0567FFC02A30D36) (ped) -> state, -1 without a phone
 --   _IS_PED_MOBILE_PHONE_ACTIVE     (0x7030AF245D52AA90) (ped) -> bool
--- rage.tools does not say which state is which. Config.PhoneHoldState and Config.CameraState are the ones its notes
--- point to (scripts take the phone out with 5; 10 is the state the phone camera needs); the log line below says what
--- the game did with them, and `/phonestate <n>` tries another one in the game.
+-- Seen in the game (staging, 2026-12-17): neither the create nor the state setter takes the phone out of our ped's
+-- pocket; the game's own phone (the arrow up) does, and the game then reports it with state -1 and
+-- IS_PED_RUNNING_MOBILE_PHONE_TASK true. Once it is out, the state setter works on it (state 5 read back) and the
+-- destroy puts it away. INPUT_PHONE (0x4CF871D0) pressed with SET_CONTROL_VALUE_NEXT_FRAME did not take it out either
+-- (third test). So our ped takes it out with VI:MP's PressVimpPhoneButton (VI-MP/VI-MP#284), which makes the game see
+-- the arrow up pressed; on a VI:MP without it the phone opens without the game's phone in the hand.
+-- `/phonestate <n>` tries another state on the phone in the hand.
 
 local HOLD_STATE = tonumber(Config.PhoneHoldState) or 5
 local CAMERA_STATE = tonumber(Config.CameraState) or 10
@@ -214,13 +223,19 @@ local function native(name, ...)
     return nil
 end
 
-local function setPhoneState(ped, state)
-    if not ped or ped == 0 or not DoesEntityExist(ped) then return end
-    native('N_0xc0e4642e65478112', ped, state)
-end
-
 local function phoneStateOf(ped)
     return tonumber(native('N_0xa0567ffc02a30d36', ped)) or -1
+end
+
+local function setPhoneState(ped, state)
+    if not ped or ped == 0 or not DoesEntityExist(ped) then return end
+    if state < 0 then
+        native('N_0x90bbf18029130f9d', ped, false, false)
+    elseif phoneStateOf(ped) == -1 then
+        native('N_0x2efdebb5cedc5aa1', ped, false, state, -1.0, false, 0, false)
+    else
+        native('N_0xc0e4642e65478112', ped, state)
+    end
 end
 
 local function logPhone(what)
@@ -231,13 +246,54 @@ local function logPhone(what)
     end)
 end
 
+local function hasPhone(ped)
+    return native('IsPedRunningMobilePhoneTask', ped, false) == true
+end
+
+-- The game's phone button, as the arrow up presses it (VI:MP's PressVimpPhoneButton); then_(out) once the game had
+-- a moment to take it out.
+local pressedAt, closedAt = -100000, -100000
+local function pressPhone(then_)
+    pressedAt = GetGameTimer()
+    if type(PressVimpPhoneButton) ~= 'function' then
+        print('[vimp-phone] this VI:MP has no PressVimpPhoneButton: the phone opens without the game\'s phone in the hand')
+        return
+    end
+    if not PressVimpPhoneButton() then
+        print('[vimp-phone] PressVimpPhoneButton could not press the phone button')
+        return
+    end
+    CreateThread(function()
+        local untilAt = GetGameTimer() + 1500
+        while GetGameTimer() < untilAt and not hasPhone(PlayerPedId()) do Wait(50) end
+        if then_ then then_(hasPhone(PlayerPedId())) end
+    end)
+end
+
 -- Our ped: take the phone out (state) or put it away (-1), and tell the server so the others see it.
 local function holdPhone(state)
     if state == holding then return end
     holding = state
-    setPhoneState(PlayerPedId(), state)
+    local me = PlayerPedId()
     TriggerServerEvent('vimp-phone:holding', state)
-    logPhone(state >= 0 and ('phone out with state ' .. state) or 'phone put away')
+    if state < 0 then
+        closedAt = GetGameTimer()
+        setPhoneState(me, -1)
+        logPhone('phone put away')
+    elseif hasPhone(me) then
+        native('N_0xc0e4642e65478112', me, state)
+        logPhone('phone already out, state ' .. state)
+    else
+        pressPhone(function(out)
+            if not out then
+                print('[vimp-phone] the game did not take its phone out after PressVimpPhoneButton')
+                return
+            end
+            if holding ~= state then return end
+            if state ~= HOLD_STATE then native('N_0xc0e4642e65478112', PlayerPedId(), state) end
+            logPhone('phone taken out with PressVimpPhoneButton, state ' .. state)
+        end)
+    end
 end
 
 -- `/phonestate <n>`: holds the phone with state n (and -1 puts it away), to find the right one in the game.
@@ -283,10 +339,6 @@ CreateThread(function()
             local ped = (p and p ~= -1) and GetPlayerPed(p) or 0
             if ped ~= 0 and DoesEntityExist(ped) and phoneStateOf(ped) ~= state then setPhoneState(ped, state) end
         end
-        if holding and holding >= 0 then
-            local me = PlayerPedId()
-            if phoneStateOf(me) == -1 then setPhoneState(me, holding) end  -- a respawn gives a new ped
-        end
     end
 end)
 
@@ -312,22 +364,31 @@ local function stopCamera(backToPhone)
     end
 end
 
+-- The game's camera on the phone in the hand: first as the phone is, then in Config.CameraState (in the third test
+-- state 10 brought the phone close to the face but the game still said it could not start the camera).
+local function tryCamera(ped, how)
+    local can = native('N_0x954e99e9b5ad21ec', ped)
+    local started = can and native('N_0x9d116ad25640c507', ped)
+    print(('[vimp-phone] camera (%s): can start %s, started %s, active %s (phone state %d, phone task %s)'):format(how,
+        tostring(can), tostring(started), tostring(native('N_0xe2eb7e2eb1b8ba6c', ped)), phoneStateOf(ped),
+        tostring(hasPhone(ped))))
+    return started
+end
+
 local function startCamera()
     if cameraOn then return end
     local ped = PlayerPedId()
-    holdPhone(CAMERA_STATE)
     cameraOn = true
     SetNuiFocus(false, false)
     SendNUIMessage({ type = 'cameraOn' })
     SetTimeout(300, function()
         if not cameraOn then return end
-        local can = native('N_0x954e99e9b5ad21ec', ped)
-        local started = can and native('N_0x9d116ad25640c507', ped)
-        print(('[vimp-phone] camera: can start %s, started %s, active %s (phone state %d)'):format(tostring(can),
-            tostring(started), tostring(native('N_0xe2eb7e2eb1b8ba6c', ped)), phoneStateOf(ped)))
-        if not started then
+        if tryCamera(ped, 'phone as it is') then return end
+        holdPhone(CAMERA_STATE)
+        SetTimeout(400, function()
+            if not cameraOn or tryCamera(ped, 'state ' .. CAMERA_STATE) then return end
             SendNUIMessage({ type = 'toast', text = 'La cámara del juego no se abrió.', kind = 'error' })
-        end
+        end)
     end)
 end
 
@@ -458,7 +519,9 @@ end
 
 -- ---- abrir / cerrar teléfono -----------------------------------------------------------------------
 
+local lastToggle = -100000
 local function setPhoneOpen(state)
+    lastToggle = GetGameTimer()
     phoneOpen = state and true or false
     if not phoneOpen then
         pttHeld = false
@@ -475,11 +538,46 @@ local function setPhoneOpen(state)
     SetNuiFocus(phoneOpen, phoneOpen)
 end
 
+-- One press of the phone key reaches both the page (which closes the phone) and this key mapping (once the page let
+-- the keyboard go), so a toggle within 400 ms of the last one is the same press.
 RegisterCommand(Config.Command or 'phone', function()
+    if GetGameTimer() - lastToggle < 400 then return end
     setPhoneOpen(not phoneOpen)
 end, false)
 
 RegisterKeyMapping(Config.Command or 'phone', 'Abrir / cerrar el VI:MP Phone', 'keyboard', PHONE_KEY)
+
+-- The game's own phone (the arrow up) is this phone: when it comes out with ours closed, ours opens on it; when the
+-- game puts it away (the arrow up again, a car, a fall) after it was out, ours closes. Ours closing (its key, Escape)
+-- puts the game's away too.
+CreateThread(function()
+    local sawPhone, goneSince = false, nil
+    while true do
+        Wait(250)
+        local me = PlayerPedId()
+        local out = hasPhone(me)
+        local now = GetGameTimer()
+        if not phoneOpen then
+            sawPhone, goneSince = false, nil
+            if holding == -1 and out and now - closedAt > 1000 then
+                print('[vimp-phone] the game took its phone out: the VI:MP Phone opens on it')
+                holding = HOLD_STATE
+                TriggerServerEvent('vimp-phone:holding', HOLD_STATE)
+                setPhoneOpen(true)
+                sawPhone = true
+            end
+        elseif out then
+            sawPhone, goneSince = true, nil
+        elseif sawPhone and not cameraOn and now - pressedAt > 2000 then
+            goneSince = goneSince or now
+            if now - goneSince >= 750 then
+                print('[vimp-phone] the game put its phone away: the VI:MP Phone closes')
+                sawPhone, goneSince = false, nil
+                setPhoneOpen(false)
+            end
+        end
+    end
+end)
 
 -- Sincronización inicial al cargar el recurso
 CreateThread(function()
