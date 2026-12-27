@@ -33,6 +33,20 @@ Config.Messages = {
 	unavailable = 'Discord could not be reached. Try again in a minute.',
 }
 
+-- A player already on the server who no longer may join (left your Discord, or lost every role of
+-- Config.JoinRoles) is put out at the next check (Config.CacheSeconds, or /discord refresh), with the same message
+-- as at the door. Only on Discord's answer: never because Discord could not be reached.
+Config.KickWhenAccessLost = true
+
+-- Players with this ACE always get in, whatever Config.Join says: give it to your staff, so a Discord outage or an
+-- unlinked account never locks them out (e.g. `add_ace group.admin vimp.discord.bypass allow`). Empty: nobody.
+Config.BypassAce = 'vimp.discord.bypass'
+
+-- Also let in the players on vimp-whitelist's list (/wl add), when vimp-whitelist runs: for those who cannot link
+-- Discord, or whose connection to this server cannot be checked (docs/DISCORD.md in VI:MP). The rest still need
+-- Config.Join. To use the list only this way, turn vimp-whitelist's own check off (/wl off).
+Config.WhitelistLetsIn = false
+
 -- When Discord cannot be reached while a player joins: true lets them in (with no roles), false turns them away
 -- when Config.Join needs Discord ('member' or 'role').
 Config.LetInWhenDiscordDown = false
