@@ -3,7 +3,7 @@ game 'common'
 lua54 'yes'
 
 name 'vimp-notify'
-author 'Atomik0'
+author 'VI:MP Team'
 description 'Notifications on screen, for players and for other resources (exports and an event)'
 version '1.0.2'
 

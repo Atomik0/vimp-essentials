@@ -170,4 +170,4 @@ If players never get `discord:`, check three things:
 
 ## Licence
 
-MIT. By Atomik0, part of [vimp-essentials](https://github.com/Atomik0/vimp-essentials).
+MIT. By VI:MP Team, part of [vimp-essentials](https://github.com/Atomik0/vimp-essentials).

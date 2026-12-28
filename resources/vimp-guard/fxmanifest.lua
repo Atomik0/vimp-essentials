@@ -3,7 +3,7 @@ game 'common'
 lua54 'yes'
 
 name 'vimp-guard'
-author 'Atomik0'
+author 'VI:MP Team'
 description 'Protections for a VI:MP server: connection floods, names, chat spam and ads, teleports, hits; strikes, kicks and bans'
 version '1.0.1'
 

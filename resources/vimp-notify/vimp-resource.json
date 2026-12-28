@@ -5,7 +5,7 @@
   "kind": "server",
   "summary": "Notifications on screen for players and other resources: an export, an event and /notify for staff.",
   "authors": [
-    "Atomik0"
+    "VI:MP Team"
   ],
   "license": "MIT",
   "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-notify",
