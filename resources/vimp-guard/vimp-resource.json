@@ -5,7 +5,7 @@
   "kind": "server",
   "summary": "Server protections: connection floods, names, chat spam and ads, teleports, hits; strikes, kicks and bans.",
   "authors": [
-    "Atomik0"
+    "VI:MP Team"
   ],
   "license": "MIT",
   "homepage": "https://github.com/Atomik0/vimp-essentials/tree/main/resources/vimp-guard",

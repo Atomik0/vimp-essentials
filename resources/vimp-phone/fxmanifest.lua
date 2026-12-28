@@ -4,7 +4,8 @@ lua54 'yes'
 
 name 'vimp-phone'
 description 'VI:MP Phone: contactos, llamadas con voz, mensajes, videos, radio FM, anuncios, servicios, mapas GPS, cartera y notas'
-version '1.4.0'
+author 'VI:MP Team'
+version '1.4.1'
 
 dependency 'oxmysql'
 

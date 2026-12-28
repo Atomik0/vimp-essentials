@@ -1,6 +1,6 @@
 # VI:MP essentials
 
-Resources most GTA VI servers on [VI:MP](https://github.com/bcortezf/VI-MP) want, by Atomik0. Each folder in
+Resources most GTA VI servers on [VI:MP](https://github.com/bcortezf/VI-MP) want, by VI:MP Team. Each folder in
 `resources/` is one resource: copy it into your server's `resources` folder and `ensure` it in `server.cfg`.
 They work alone; when `vimp-notify` runs, the others use it for their messages.
 

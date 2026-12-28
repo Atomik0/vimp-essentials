@@ -72,6 +72,9 @@ Portal.
 | `Config.Join` | `'anyone'` | `'anyone'`, `'linked'`, `'member'` or `'role'` (below) |
 | `Config.JoinRoles` | `{}` | With `'role'`: the role ids that may join, any one of them |
 | `Config.Messages` | | What a turned-away player reads: `notLinked`, `notMember`, `noRole`, `unavailable` |
+| `Config.KickWhenAccessLost` | `true` | A player on the server who left your Discord or lost every joining role is put out at the next check |
+| `Config.BypassAce` | `'vimp.discord.bypass'` | Players with this ACE always get in (your staff); empty for nobody |
+| `Config.WhitelistLetsIn` | `false` | Also let in the players on vimp-whitelist's list (below) |
 | `Config.LetInWhenDiscordDown` | `false` | When Discord cannot be reached: `true` lets players in (without roles); `false` turns them away when `Config.Join` is `'member'` or `'role'` |
 | `Config.Webhook` | `''` | A channel's webhook URL for the log; empty for no log |
 | `Config.Log` | all `true` | Which events go to the log: `join`, `leave`, `refused` |
@@ -114,6 +117,29 @@ add_ace group.wl vimp.whitelist.bypass allow        # with vimp-whitelist: a Dis
 | `'role'` | Members with one of `Config.JoinRoles` | Yes |
 
 A turned-away player reads the matching `Config.Messages` line, so they know what to do.
+
+**Losing access while playing.** The roles are read again every `Config.CacheSeconds` (and with `/discord
+refresh`). A player who left your Discord, or lost every role of `Config.JoinRoles`, is put out then with the same
+message, unless `Config.KickWhenAccessLost` is `false`. Only Discord's answer does that: when Discord cannot be
+reached, nobody is put out.
+
+**Who always gets in.**
+- Players with `Config.BypassAce` (`vimp.discord.bypass`). Give it to your staff, so an unlinked account or a
+  Discord outage never locks them out:
+
+  ```cfg
+  add_ace group.admin vimp.discord.bypass allow
+  add_principal identifier.license:abc123... group.admin
+  ```
+
+- With `Config.WhitelistLetsIn = true` and vimp-whitelist running: the players on its list (`/wl add`). That is
+  "a Discord role **or** the list", for players who cannot link Discord, or whose connection the server cannot
+  check (a VPN such as Radmin, or a host that dials out from another address). vimp-whitelist still turns away
+  everyone who is not listed while its own check is on: turn it off with `/wl off` to use the list only this way.
+
+**Discord's rate limit.** When many players join at once (after a restart), Discord may ask the server to slow
+down. The resource then waits as long as Discord asks, up to 20 seconds, and tries again, instead of turning the
+player away.
 
 ### The log
 
@@ -162,6 +188,8 @@ Without this resource, `GetPlayerIdentifierByType(source, 'discord')` still give
 | `Config.Join needs the bot` / `Config.Roles needs the bot` | Set `Config.BotToken` and `Config.GuildId` |
 | `Config.Webhook is not a Discord webhook URL` | Copy the URL again from the channel's Webhooks |
 | `the log webhook answered 404` | The webhook was deleted: make a new one |
+| `... turned away (Discord unreachable: Discord rate limit)` | Discord kept asking to wait for more than 20 seconds; the player can try again |
+| `... put out: no joining role` | The player lost the joining role in Discord (`Config.KickWhenAccessLost`) |
 
 If players never get `discord:`, check three things:
 - they linked their Discord in the launcher;
@@ -170,4 +198,4 @@ If players never get `discord:`, check three things:
 
 ## Licence
 
-MIT. By Atomik0, part of [vimp-essentials](https://github.com/Atomik0/vimp-essentials).
+MIT. By VI:MP Team, part of [vimp-essentials](https://github.com/Atomik0/vimp-essentials).

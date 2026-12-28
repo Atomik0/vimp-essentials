@@ -19,7 +19,7 @@
 
 local RES = GetCurrentResourceName()
 local API = 'https://discord.com/api/v10'
-local AGENT = 'DiscordBot (https://github.com/Atomik0/vimp-essentials, 1.0.0)'
+local AGENT = 'DiscordBot (https://github.com/Atomik0/vimp-essentials, 1.1.0)'
 
 local function trim(s) return (tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', '')) end
 
@@ -73,18 +73,64 @@ local function hasAny(roles, list)
 	return false
 end
 
+-- Discord's rate limits. After a restart everyone joins at once: rather than turn players away when Discord says
+-- "slow down" (429), wait as long as it asks, and hold every other request until then too. Few go out at a time:
+-- when the wait ends, everyone asking at once would only be told to slow down again.
+local AT_ONCE = 4
+local MOST_WAIT_MS = 20000
+local limitedUntil = 0   -- GetGameTimer() before which no request is sent
+local asking = 0         -- requests sent and not answered yet
+
+local function header(headers, name)
+	for k, v in pairs(headers or {}) do
+		if tostring(k):lower() == name then return v end
+	end
+end
+
+-- How long Discord asks to wait, in ms: retry_after in the body (seconds), else the Retry-After header.
+local function retryAfter(answer, headers)
+	local s = tonumber(answer.retry_after) or tonumber(header(headers, 'retry-after')) or 1
+	return math.floor(math.max(0.05, s) * 1000) + 50
+end
+
+-- One request to Discord, waiting for its turn and out of its rate limits. Returns status, decoded answer.
+local function askDiscord(url)
+	local giveUp = GetGameTimer() + MOST_WAIT_MS
+	while true do
+		local now = GetGameTimer()
+		while limitedUntil > now or asking >= AT_ONCE do
+			if math.max(now, limitedUntil) >= giveUp then return 429, {} end
+			Wait(math.max(50, math.min(limitedUntil - now, giveUp - now)))
+			now = GetGameTimer()
+		end
+		asking = asking + 1
+		-- As on FiveM, an error status brings its body as the fourth value.
+		local status, body, headers, errorBody = PerformHttpRequestAwait(url, 'GET', '',
+			{ ['Authorization'] = 'Bot ' .. token, ['User-Agent'] = AGENT })
+		asking = asking - 1
+		local ok, answer = pcall(json.decode, body or errorBody or '')
+		if not ok or type(answer) ~= 'table' then answer = {} end
+		if status ~= 429 then
+			-- The last request of this window: the next ones wait for it to reset, instead of being refused.
+			if header(headers, 'x-ratelimit-remaining') == '0' then
+				local reset = tonumber(header(headers, 'x-ratelimit-reset-after'))
+				if reset then limitedUntil = math.max(limitedUntil, GetGameTimer() + math.floor(reset * 1000)) end
+			end
+			return status, answer
+		end
+		limitedUntil = math.max(limitedUntil, GetGameTimer() + retryAfter(answer, headers))
+	end
+end
+
 -- Asks Discord for one member of Config.GuildId. Returns the info, or nil and why.
 local function fetchMember(id)
-	-- As on FiveM, an error status brings its body as the fourth value.
-	local status, body, _, errorBody = PerformHttpRequestAwait(('%s/guilds/%s/members/%s'):format(API, guild, id), 'GET', '',
-		{ ['Authorization'] = 'Bot ' .. token, ['User-Agent'] = AGENT })
-	local ok, answer = pcall(json.decode, body or errorBody or '')
-	if not ok or type(answer) ~= 'table' then answer = {} end
+	local status, answer = askDiscord(('%s/guilds/%s/members/%s'):format(API, guild, id))
 	if status == 200 then
 		local roles = {}
 		for _, r in ipairs(answer.roles or {}) do roles[tostring(r)] = true end
 		return { member = true, roles = roles }
-	elseif status == 404 and tonumber(answer.code) == 10007 then
+	-- 10007 Unknown Member; 10013 Unknown User (an account that no longer exists): either way, not in the server.
+	elseif status == 404 and (tonumber(answer.code) == 10007 or tonumber(answer.code) == 10013) then
 		return { member = false, roles = {} }
 	elseif status == 401 then
 		warn('Discord refused the bot token (Config.BotToken)')
@@ -184,12 +230,42 @@ end
 
 -- Joining ---------------------------------------------------------------------------------------------------------
 
+-- Who gets in even when their Discord would not let them: Config.BypassAce (the staff, say), and with
+-- Config.WhitelistLetsIn the players on vimp-whitelist's list (those who cannot link Discord, or whose server
+-- cannot check it). Returns true and how, or false.
+local function letIn(src)
+	local ace = trim(Config.BypassAce)
+	if ace ~= '' and IsPlayerAceAllowed(src, ace) then return true, 'ACE ' .. ace end
+	if Config.WhitelistLetsIn and GetResourceState('vimp-whitelist') == 'started' then
+		local license = GetPlayerIdentifierByType(src, 'license')
+		local ok, listed = pcall(function() return exports['vimp-whitelist']:IsWhitelisted(license) end)
+		if license and ok and listed then return true, 'on the whitelist' end
+	end
+	return false
+end
+
+-- Why Discord's answer keeps a player out, or nil when it lets them in.
+local function shutOut(info)
+	if needsDiscord and not info.member then return Config.Messages.notMember, 'not in the Discord' end
+	if join == 'role' and not hasAny(info.roles, Config.JoinRoles) then return Config.Messages.noRole, 'no joining role' end
+end
+
 AddEventHandler('playerConnecting', function(name, setKickReason, deferrals)
 	local src = source
 	deferrals.defer()
 	Wait(0)
 	local id = discordOf(src)
-	local function refuse(message, why)
+	local function refuse(message, why, detail)
+		local ok, how = letIn(src)
+		if ok then
+			print(('discord: %s let in (%s) although %s'):format(name, how, why))
+			if id and botReady and why ~= 'Discord unreachable' then
+				local info = cache[id]
+				if info then apply(id, groupsFor(info.roles)) end
+			end
+			return deferrals.done()
+		end
+		why = detail and (why .. ': ' .. detail) or why
 		print(('discord: %s turned away (%s)'):format(name, why))
 		logEvent('refused', 15548997, ('**%s** was turned away: %s'):format(md(name), why), fieldsFor(src, id))
 		deferrals.done(message)
@@ -212,14 +288,12 @@ AddEventHandler('playerConnecting', function(name, setKickReason, deferrals)
 	if not info then
 		print(('discord: could not check %s (%s)'):format(name, err))
 		if needsDiscord and not Config.LetInWhenDiscordDown then
-			return refuse(Config.Messages.unavailable, 'Discord unreachable: ' .. err)
+			return refuse(Config.Messages.unavailable, 'Discord unreachable', err)
 		end
 		return deferrals.done()
 	end
-	if needsDiscord and not info.member then return refuse(Config.Messages.notMember, 'not in the Discord') end
-	if join == 'role' and not hasAny(info.roles, Config.JoinRoles) then
-		return refuse(Config.Messages.noRole, 'no joining role')
-	end
+	local message, why = shutOut(info)
+	if message then return refuse(message, why) end
 	apply(id, groupsFor(info.roles))
 	deferrals.done()
 end)
@@ -243,13 +317,21 @@ AddEventHandler('playerDropped', function(reason)
 end)
 
 -- Roles change while players play: ask again now and then. Groups given to someone who never made it in (another
--- resource turned them away after this one) are taken back here too.
+-- resource turned them away after this one) are taken back here too. A player who no longer may join (left the
+-- Discord, lost the joining role) is put out, with Config.KickWhenAccessLost; only on Discord's answer, never
+-- because Discord could not be reached.
 local function refresh(src)
 	local id = discordOf(src)
 	if not id or not botReady then return false end
 	local info = lookup(id, true)
 	if not info then return false end
 	apply(id, groupsFor(info.roles))
+	local message, why = shutOut(info)
+	if message and Config.KickWhenAccessLost ~= false and not letIn(src) then
+		print(('discord: %s (%s) put out: %s'):format(GetPlayerName(src) or '?', src, why))
+		logEvent('refused', 15548997, ('**%s** was put out: %s'):format(md(GetPlayerName(src)), why), fieldsFor(src, id))
+		DropPlayer(src, message)
+	end
 	return true
 end
 
