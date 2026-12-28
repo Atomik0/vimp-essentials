@@ -138,7 +138,7 @@ reached, nobody is put out.
   everyone who is not listed while its own check is on: turn it off with `/wl off` to use the list only this way.
 
 **Discord's rate limit.** When many players join at once (after a restart), Discord may ask the server to slow
-down. The resource then waits as long as Discord asks, up to 10 seconds, and tries again, instead of turning the
+down. The resource then waits as long as Discord asks, up to 20 seconds, and tries again, instead of turning the
 player away.
 
 ### The log
@@ -188,7 +188,7 @@ Without this resource, `GetPlayerIdentifierByType(source, 'discord')` still give
 | `Config.Join needs the bot` / `Config.Roles needs the bot` | Set `Config.BotToken` and `Config.GuildId` |
 | `Config.Webhook is not a Discord webhook URL` | Copy the URL again from the channel's Webhooks |
 | `the log webhook answered 404` | The webhook was deleted: make a new one |
-| `... turned away (Discord unreachable: Discord rate limit)` | Discord kept asking to wait for more than 10 seconds; the player can try again |
+| `... turned away (Discord unreachable: Discord rate limit)` | Discord kept asking to wait for more than 20 seconds; the player can try again |
 | `... put out: no joining role` | The player lost the joining role in Discord (`Config.KickWhenAccessLost`) |
 
 If players never get `discord:`, check three things:

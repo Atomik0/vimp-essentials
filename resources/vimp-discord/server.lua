@@ -19,7 +19,7 @@
 
 local RES = GetCurrentResourceName()
 local API = 'https://discord.com/api/v10'
-local AGENT = 'DiscordBot (https://github.com/Atomik0/vimp-essentials, 1.0.1)'
+local AGENT = 'DiscordBot (https://github.com/Atomik0/vimp-essentials, 1.1.0)'
 
 local function trim(s) return (tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', '')) end
 
@@ -74,10 +74,12 @@ local function hasAny(roles, list)
 end
 
 -- Discord's rate limits. After a restart everyone joins at once: rather than turn players away when Discord says
--- "slow down" (429), wait as long as it asks, a few times, and hold every other request until then too.
-local RETRIES = 3
-local MOST_WAIT_MS = 10000
+-- "slow down" (429), wait as long as it asks, and hold every other request until then too. Few go out at a time:
+-- when the wait ends, everyone asking at once would only be told to slow down again.
+local AT_ONCE = 4
+local MOST_WAIT_MS = 20000
 local limitedUntil = 0   -- GetGameTimer() before which no request is sent
+local asking = 0         -- requests sent and not answered yet
 
 local function header(headers, name)
 	for k, v in pairs(headers or {}) do
@@ -91,20 +93,21 @@ local function retryAfter(answer, headers)
 	return math.floor(math.max(0.05, s) * 1000) + 50
 end
 
--- One request to Discord, waiting out its rate limits. Returns status, decoded answer.
+-- One request to Discord, waiting for its turn and out of its rate limits. Returns status, decoded answer.
 local function askDiscord(url)
-	local waited = 0
-	for _ = 1, RETRIES + 1 do
+	local giveUp = GetGameTimer() + MOST_WAIT_MS
+	while true do
 		local now = GetGameTimer()
-		if limitedUntil > now then
-			local pause = limitedUntil - now
-			if waited + pause > MOST_WAIT_MS then return 429, {} end
-			waited = waited + pause
-			Wait(pause)
+		while limitedUntil > now or asking >= AT_ONCE do
+			if math.max(now, limitedUntil) >= giveUp then return 429, {} end
+			Wait(math.max(50, math.min(limitedUntil - now, giveUp - now)))
+			now = GetGameTimer()
 		end
+		asking = asking + 1
 		-- As on FiveM, an error status brings its body as the fourth value.
 		local status, body, headers, errorBody = PerformHttpRequestAwait(url, 'GET', '',
 			{ ['Authorization'] = 'Bot ' .. token, ['User-Agent'] = AGENT })
+		asking = asking - 1
 		local ok, answer = pcall(json.decode, body or errorBody or '')
 		if not ok or type(answer) ~= 'table' then answer = {} end
 		if status ~= 429 then
@@ -117,7 +120,6 @@ local function askDiscord(url)
 		end
 		limitedUntil = math.max(limitedUntil, GetGameTimer() + retryAfter(answer, headers))
 	end
-	return 429, {}
 end
 
 -- Asks Discord for one member of Config.GuildId. Returns the info, or nil and why.
