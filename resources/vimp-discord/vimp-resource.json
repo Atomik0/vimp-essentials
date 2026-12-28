@@ -1,7 +1,7 @@
 {
   "name": "vimp-discord",
   "title": "Discord",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "server",
   "summary": "Discord roles become ACE groups, only your Discord's members may join if you want, and a log of who comes and goes.",
   "authors": [

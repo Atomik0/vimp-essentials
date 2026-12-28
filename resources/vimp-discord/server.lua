@@ -19,7 +19,7 @@
 
 local RES = GetCurrentResourceName()
 local API = 'https://discord.com/api/v10'
-local AGENT = 'DiscordBot (https://github.com/Atomik0/vimp-essentials, 1.0.0)'
+local AGENT = 'DiscordBot (https://github.com/Atomik0/vimp-essentials, 1.0.1)'
 
 local function trim(s) return (tostring(s or ''):gsub('^%s+', ''):gsub('%s+$', '')) end
 

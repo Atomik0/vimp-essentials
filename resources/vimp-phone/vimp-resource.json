@@ -1,7 +1,7 @@
 {
   "name": "vimp-phone",
   "title": "VI:MP Phone",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "kind": "server",
   "summary": "Teléfono en la mano: llamadas con voz, contactos, mensajes, cámara y galería, videos, radio, anuncios, emergencias, GPS, cartera y notas.",
   "authors": [

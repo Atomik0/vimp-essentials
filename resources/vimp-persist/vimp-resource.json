@@ -1,7 +1,7 @@
 {
   "name": "vimp-persist",
   "title": "Persist",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "server",
   "summary": "A player comes back where they left: place, heading, health, body and clothes, kept by license.",
   "authors": [
